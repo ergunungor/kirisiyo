@@ -52,6 +52,8 @@ class RecentRooms {
   static Future<void> remove(String code) =>
       _write([...all().where((r) => r.code != code)]);
 
+  static Future<void> clear() => LocalStorageService.remove(_key);
+
   static Future<void> _write(List<RecentRoom> rooms) =>
       LocalStorageService.setStringList(_key, [
         for (final r in rooms.take(_limit)) jsonEncode(r.toJson()),

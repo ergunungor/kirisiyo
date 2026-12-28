@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../app/kirisiyo_palette.dart';
 import '../../../app/router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/services/app_settings.dart';
+import '../../../core/services/recent_rooms.dart';
+import '../../../core/services/supabase_service.dart';
 import '../../../shared/widgets/palette_widgets.dart';
+import '../../room/providers/room_provider.dart';
 
 /// Ayarlar: tema, dil ve gizlilik.
 class SettingsScreen extends StatelessWidget {
@@ -84,7 +89,82 @@ class SettingsScreen extends StatelessWidget {
             ),
             onTap: () => context.push(AppRoutes.privacy),
           ),
+          const SizedBox(height: 12),
+          _LinkCard(
+            title: tr('Verilerimi sil', 'Delete my data'),
+            subtitle: tr(
+              'Adını, IBAN\'ını ve anonim hesabını kaldırır',
+              'Removes your name, IBAN and anonymous account',
+            ),
+            onTap: () => _confirmDelete(context),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+Future<void> _confirmDelete(BuildContext context) async {
+  final c = KirisiyoPalette.of(context);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder:
+        (dialog) => AlertDialog(
+          backgroundColor: c.card,
+          title: Text(
+            tr('Verilerim silinsin mi?', 'Delete your data?'),
+            style: TextStyle(color: c.text),
+          ),
+          content: Text(
+            tr(
+              'Yalnızca senin kullandığın odalar tamamen silinir. Ortak odalarda harcamalar kalır; adın "Silinen üye" olur, ad soyadın ve IBAN\'ın kaldırılır. Geri alınamaz.',
+              'Rooms only you use are deleted. In shared rooms the expenses stay; your name becomes "Silinen üye" (deleted member) and your full name and IBAN are removed. This cannot be undone.',
+            ),
+            style: TextStyle(color: c.textSecondary),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(false),
+              child: Text(tr('Vazgeç', 'Cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(true),
+              child: Text(
+                tr('Sil', 'Delete'),
+                style: const TextStyle(color: Color(0xFFD13F5C)),
+              ),
+            ),
+          ],
+        ),
+  );
+  if (confirmed != true || !context.mounted) return;
+
+  final messenger = ScaffoldMessenger.of(context);
+  final router = GoRouter.of(context);
+  final rooms = context.read<RoomProvider>();
+  try {
+    final auth = SupabaseService.client.auth;
+    await SupabaseService.client.rpc('delete_my_data');
+    await RecentRooms.clear();
+    await rooms.leaveRoom();
+    await auth.signOut(scope: SignOutScope.local);
+    await auth.signInAnonymously();
+    router.go(AppRoutes.home);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(tr('Verilerin silindi.', 'Your data was deleted.')),
+      ),
+    );
+  } catch (e) {
+    debugPrint('delete_my_data failed: $e');
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          tr(
+            'Silinemedi. Bağlantını kontrol edip tekrar dene.',
+            'Could not delete. Check your connection and try again.',
+          ),
+        ),
       ),
     );
   }

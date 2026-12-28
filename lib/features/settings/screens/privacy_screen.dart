@@ -43,8 +43,8 @@ class PrivacyScreen extends StatelessWidget {
       (
         tr('Silme', 'Deleting your data'),
         tr(
-          'Harcamayı listede sola kaydırarak silebilirsin. Ad soyad ve IBAN bilgini Üyeler sekmesinde alanı boşaltıp Kaydet diyerek kaldırırsın. "Odadan çık" odayı yalnızca bu cihazdan kaldırır, odadaki kayıtlar durur.',
-          'Swipe an expense left to delete it. To remove your name and IBAN, clear the fields in the Members tab and tap Save. "Leave room" only removes the room from this device; the records in the room remain.',
+          'Harcamayı listede sola kaydırarak silebilirsin. Ad soyad ve IBAN bilgini Üyeler sekmesinde alanı boşaltıp Kaydet diyerek kaldırırsın. "Odadan çık" odayı yalnızca bu cihazdan kaldırır. Uygulamada Ayarlar > "Verilerimi sil" adını, IBAN\'ını ve anonim hesabını kaldırır; yalnızca senin kullandığın odaları siler.',
+          'Swipe an expense left to delete it. To remove your name and IBAN, clear the fields in the Members tab and tap Save. "Leave room" only removes the room from this device. In the app, Settings > "Delete my data" removes your name, IBAN and anonymous account, and deletes rooms only you use.',
         ),
       ),
       (
