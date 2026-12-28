@@ -6,19 +6,19 @@ import 'app_spacing.dart';
 
 /// Kırışıyo uygulama teması.
 ///
-/// [AppTheme.dark] ile dark tema oluşturulur.
-/// Uygulamada yalnızca dark tema kullanılır.
+/// [AppTheme.light] ile açık tema oluşturulur.
+/// Uygulamada yalnızca açık (kâğıt) tema kullanılır.
 ///
 /// Developer 1 (Frontend Lead) bu dosyayı yönetir.
 abstract final class AppTheme {
-  static ThemeData get dark {
+  static ThemeData get light {
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
-      fontFamily: 'Nunito',
+      brightness: Brightness.light,
+      fontFamily: 'Manrope',
 
       // ── Renk Şeması ────────────────────────────────────────────────────
-      colorScheme: const ColorScheme.dark(
+      colorScheme: const ColorScheme.light(
         primary: AppColors.primary,
         secondary: AppColors.secondary,
         surface: AppColors.surface,
@@ -41,16 +41,16 @@ abstract final class AppTheme {
         titleTextStyle: AppTextStyles.headlineMedium,
         iconTheme: IconThemeData(color: AppColors.textPrimary),
         systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarBrightness: Brightness.dark,
-          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.light,
+          statusBarIconBrightness: Brightness.dark,
         ),
       ),
 
       // ── ElevatedButton ─────────────────────────────────────────────────
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
+          backgroundColor: AppColors.textPrimary,
+          foregroundColor: AppColors.backgroundDark,
           minimumSize: const Size(double.infinity, AppSpacing.buttonHeight),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
@@ -63,12 +63,12 @@ abstract final class AppTheme {
       // ── OutlinedButton ─────────────────────────────────────────────────
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary,
+          foregroundColor: AppColors.textPrimary,
           minimumSize: const Size(double.infinity, AppSpacing.buttonHeight),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
           ),
-          side: const BorderSide(color: AppColors.primary, width: 1.5),
+          side: const BorderSide(color: Color(0x331B1A17), width: 1),
           textStyle: AppTextStyles.labelLarge,
         ),
       ),
@@ -76,7 +76,7 @@ abstract final class AppTheme {
       // ── TextButton ─────────────────────────────────────────────────────
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.primary,
+          foregroundColor: AppColors.primaryDark,
           textStyle: AppTextStyles.labelMedium,
         ),
       ),

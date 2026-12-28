@@ -86,9 +86,9 @@ class _LiquidIndicatorPainter extends CustomPainter {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Colors.white.withValues(alpha: 0.18),
-              color.withValues(alpha: 0.20),
-              Colors.white.withValues(alpha: 0.08),
+              AppColors.textPrimary.withValues(alpha: 0.06),
+              color.withValues(alpha: 0.10),
+              AppColors.textPrimary.withValues(alpha: 0.03),
             ],
           ).createShader(rect);
 
@@ -104,8 +104,8 @@ class _LiquidIndicatorPainter extends CustomPainter {
             center: const Alignment(-0.45, -0.7),
             radius: 1.15,
             colors: [
-              Colors.white.withValues(alpha: 0.20),
-              Colors.white.withValues(alpha: 0.04),
+              Colors.white.withValues(alpha: 0.35),
+              Colors.white.withValues(alpha: 0.08),
               Colors.transparent,
             ],
           ).createShader(rect);
@@ -118,7 +118,7 @@ class _LiquidIndicatorPainter extends CustomPainter {
 
     final borderPaint =
         Paint()
-          ..color = Colors.white.withValues(alpha: 0.16)
+          ..color = AppColors.textPrimary.withValues(alpha: 0.12)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 0.8;
 
@@ -199,8 +199,8 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(_radius),
-          splashColor: Colors.white.withValues(alpha: 0.06),
-          highlightColor: Colors.white.withValues(alpha: 0.03),
+          splashColor: AppColors.textPrimary.withValues(alpha: 0.06),
+          highlightColor: AppColors.textPrimary.withValues(alpha: 0.03),
           onTap: () => widget.onDestinationSelected(index),
           child: SizedBox(
             height: _barHeight,
@@ -216,7 +216,7 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
                     duration: const Duration(milliseconds: 180),
                     child: Icon(
                       selected ? item.selectedIcon : item.icon,
-                      color: Colors.white,
+                      color: AppColors.textPrimary,
                       size: 23,
                     ),
                   ),
@@ -228,7 +228,7 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
                   duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOut,
                   style: AppTextStyles.labelSmall.copyWith(
-                    color: Colors.white.withValues(
+                    color: AppColors.textPrimary.withValues(
                       alpha: selected ? 1.0 : 0.55,
                     ),
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
@@ -267,16 +267,16 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
             child: Container(
               height: _barHeight,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.07),
+                color: AppColors.surfaceElevated.withValues(alpha: 0.88),
                 borderRadius: BorderRadius.circular(_radius),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.16),
+                  color: AppColors.textPrimary.withValues(alpha: 0.12),
                   width: 0.8,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.28),
-                    blurRadius: 30,
+                    color: AppColors.shadowDark,
+                    blurRadius: 24,
                     offset: const Offset(0, 10),
                   ),
                 ],
@@ -303,7 +303,7 @@ class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
                               painter: _LiquidIndicatorPainter(
                                 progress: current,
                                 velocity: velocity,
-                                color: Colors.white.withValues(alpha: 0.10),
+                                color: AppColors.textPrimary.withValues(alpha: 0.08),
                               ),
                             ),
                           );

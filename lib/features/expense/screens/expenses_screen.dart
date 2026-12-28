@@ -1,16 +1,16 @@
+import '../../../core/services/app_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import '../../../app/app_colors.dart';
 import '../../../app/app_spacing.dart';
-import '../../../app/app_text_styles.dart';
+import '../../../app/kirisiyo_palette.dart';
+import '../../../shared/widgets/palette_widgets.dart';
+import '../../../shared/widgets/motion.dart';
 import '../../../app/router.dart';
-import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/loading_widget.dart';
-import '../../../core/widgets/state_widgets.dart';
 import '../../../core/utils/formatters.dart';
 import '../models/expense_model.dart';
 import '../providers/expense_provider.dart';
+import '../../../shared/widgets/illustrations.dart';
 import '../../room/providers/room_provider.dart';
 
 class ExpensesScreen extends StatefulWidget {
@@ -44,18 +44,20 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = KirisiyoPalette.of(context);
     final content = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
         child: Consumer<ExpenseProvider>(
           builder: (context, provider, _) {
             if (provider.isLoading) {
-              return const LoadingWidget(message: 'Harcamalar yükleniyor...');
+              return const PaletteLoading();
             }
 
             if (provider.hasError) {
-              return ErrorStateWidget(
-                message: provider.errorMessage ?? 'Harcamalar yüklenemedi.',
+              return PaletteMessage(
+                title: tr('Harcamalar yüklenemedi', 'Couldn\'t load expenses'),
+                description: provider.errorMessage ?? '',
                 onRetry: () {
                   final roomId = context.read<RoomProvider>().currentRoom?.id;
                   if (roomId != null) {
@@ -66,54 +68,84 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             }
 
             if (provider.expenses.isEmpty) {
-              return const EmptyStateWidget(
-                title: 'Harcama Yok',
-                description: 'Henüz harcama eklenmemiş. İlk harcamayı ekleyin!',
-                icon: Icons.receipt_long_rounded,
+              return PaletteMessage(
+                art: const IllustrationView(Illustration.receipt),
+                title: tr('Henüz harcama yok', 'No expenses yet'),
+                description: tr(
+                  'İlk harcamayı alttaki + ile ekle.',
+                  'Add the first one with the + below.',
+                ),
               );
             }
 
-            return ListView.separated(
-              padding: AppSpacing.paddingPage,
-              itemCount: provider.expenses.length,
-              separatorBuilder:
-                  (_, __) => const SizedBox(height: AppSpacing.sm),
-              itemBuilder: (context, index) {
-                  final expense = provider.expenses[index];
+            final total = provider.expenses.fold<double>(
+              0,
+              (sum, e) => sum + e.amount,
+            );
+
+            return FadeIn(
+              child: ListView.builder(
+                padding: EdgeInsets.only(
+                  top: 8,
+                  bottom: MediaQuery.paddingOf(context).bottom + 16,
+                ),
+                itemCount: provider.expenses.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr('Harcamalar', 'Expenses'),
+                            style: paletteText(c.text, 34, FontWeight.w800, -1),
+                          ),
+                          Text(
+                            tr(
+                              'Toplam ${CurrencyFormatter.format(total)}',
+                              'Total ${CurrencyFormatter.format(total)}',
+                            ),
+                            style: paletteText(c.textSecondary, 15),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  final expense = provider.expenses[index - 1];
                   return Dismissible(
                     key: Key(expense.id),
                     direction: DismissDirection.endToStart,
                     background: Container(
+                      color: c.red,
                       alignment: Alignment.centerRight,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.debtRed,
-                        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                      ),
-                      child: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Text(
+                        tr('Sil', 'Delete'),
+                        style: paletteText(c.canvas, 15, FontWeight.w800),
                       ),
                     ),
-                    onDismissed: (_) async {
-                      print('SILME TETIKLENDI: ${expense.id}');
+                    confirmDismiss: (direction) async {
                       try {
-                        await context
-                            .read<ExpenseProvider>()
-                            .deleteExpense(expense.id);
-                        print('SILME BASARILI');
+                        await context.read<ExpenseProvider>().deleteExpense(
+                          expense.id,
+                        );
+                        return true;
                       } catch (e) {
-                        print('SILME HATASI: $e');
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Silinemedi: $e')),
+                            SnackBar(
+                              content: Text(
+                                tr('Silinemedi: $e', 'Couldn\'t delete: $e'),
+                              ),
+                            ),
                           );
                         }
+                        return false;
                       }
                     },
-                    child: _ExpenseListTile(
+                    child: _ExpenseRow(
                       expense: expense,
                       onTap:
                           () => context.push(
@@ -125,6 +157,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     ),
                   );
                 },
+              ),
             );
           },
         ),
@@ -134,78 +167,81 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     if (widget.embedded) return content;
 
     return Scaffold(
-      backgroundColor: AppColors.backgroundDark,
-      appBar: AppBar(title: const Text('Harcamalar')),
+      backgroundColor: c.canvas,
+      appBar: AppBar(backgroundColor: c.canvas, foregroundColor: c.text),
       body: content,
     );
   }
 }
 
-class _ExpenseListTile extends StatelessWidget {
-  const _ExpenseListTile({required this.expense, required this.onTap});
+class _ExpenseRow extends StatelessWidget {
+  const _ExpenseRow({required this.expense, required this.onTap});
 
   final ExpenseModel expense;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
+    final c = KirisiyoPalette.of(context);
+    final payer =
+        context
+            .watch<RoomProvider>()
+            .currentRoom
+            ?.members
+            .where((m) => m.id == expense.paidByMemberId)
+            .firstOrNull;
+    final emoji = expense.emoji;
+
+    return InkWell(
       onTap: onTap,
-      child: Row(
-        children: [
-          // Emoji veya fotoğraf
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceElevated,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-            ),
-            child: Center(
-              child: Text(
-                expense.emoji ?? '💰',
-                style: const TextStyle(fontSize: 24),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: c.line)),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: c.muted,
+                child:
+                    emoji == null || emoji.isEmpty
+                        ? Icon(KirisiyoIcons.receipt, size: 22, color: c.text)
+                        : Text(emoji, style: const TextStyle(fontSize: 22)),
               ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(expense.title, style: AppTextStyles.labelLarge),
-                const SizedBox(height: 2),
-                Text(
-                  DateFormatter.formatSmart(expense.date),
-                  style: AppTextStyles.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          Consumer<RoomProvider>(
-            builder: (context, roomProvider, _) {
-              final payer =
-                  roomProvider.currentRoom?.members
-                      .where((m) => m.id == expense.paidByMemberId)
-                      .firstOrNull;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    CurrencyFormatter.format(expense.amount),
-                    style: AppTextStyles.amountMedium,
-                  ),
-                  Text(
-                    payer?.name ?? 'Bilinmeyen',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textSecondary,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      expense.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: paletteText(c.text, 16, FontWeight.w700),
                     ),
-                  ),
-                ],
-              );
-            },
+                    Text(
+                      tr(
+                        '${payer?.name ?? 'Bilinmeyen'} ödedi · '
+                            '${DateFormatter.formatSmart(expense.date)}',
+                        '${payer?.name ?? 'Unknown'} paid · '
+                            '${DateFormatter.formatSmart(expense.date)}',
+                      ),
+                      style: paletteText(c.textSecondary, 13),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                CurrencyFormatter.format(expense.amount),
+                style: paletteText(c.text, 16, FontWeight.w800),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

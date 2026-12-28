@@ -1,3 +1,9 @@
+import '../features/settings/screens/privacy_screen.dart';
+import '../features/settings/screens/settings_screen.dart';
+import '../shared/widgets/palette_widgets.dart';
+import '../shared/widgets/motion.dart';
+import '../core/services/app_settings.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPage;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../features/splash/screens/splash_screen.dart';
@@ -19,6 +25,9 @@ import '../features/balance/screens/balances_screen.dart';
 abstract final class AppRoutes {
   static const String splash = '/';
   static const String home = '/home';
+
+  static const String settings = '/settings';
+  static const String privacy = '/settings/privacy';
 
   // ── Oda Rotaları ─────────────────────────────────────────────────────────
   static const String createRoom = '/room/create';
@@ -61,6 +70,13 @@ abstract final class AppRoutes {
   static String balancesPath(String roomCode) => '/room/$roomCode/balances';
 }
 
+/// Odayı ana ekranın üstüne açar; böylece geri dönüş ters yönde kayar.
+void openRoom(BuildContext context, String roomCode) {
+  final router = GoRouter.of(context);
+  router.go(AppRoutes.home);
+  router.push(AppRoutes.roomDetailPath(roomCode));
+}
+
 /// Uygulama router instance'ı.
 final GoRouter appRouter = GoRouter(
   initialLocation: AppRoutes.splash,
@@ -77,7 +93,33 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.home,
       name: 'home',
-      builder: (context, state) => HomeScreen(errorMessage: state.extra as String?),
+      pageBuilder:
+          (context, state) => _buildFadePage(
+            state: state,
+            child: HomeScreen(errorMessage: state.extra as String?),
+          ),
+    ),
+
+    // ── Ayarlar ──────────────────────────────────────────────────────────────
+    GoRoute(
+      path: AppRoutes.settings,
+      name: 'settings',
+      pageBuilder:
+          (context, state) => _buildPage(
+            context: context,
+            state: state,
+            child: const SettingsScreen(),
+          ),
+    ),
+    GoRoute(
+      path: AppRoutes.privacy,
+      name: 'privacy',
+      pageBuilder:
+          (context, state) => _buildPage(
+            context: context,
+            state: state,
+            child: const PrivacyScreen(),
+          ),
     ),
 
     // ── Oda Yönetimi ─────────────────────────────────────────────────────────
@@ -85,7 +127,7 @@ final GoRouter appRouter = GoRouter(
       path: AppRoutes.createRoom,
       name: 'createRoom',
       pageBuilder:
-          (context, state) => _buildFadeSlidePage(
+          (context, state) => _buildPage(
             context: context,
             state: state,
             child: const CreateRoomScreen(),
@@ -95,7 +137,7 @@ final GoRouter appRouter = GoRouter(
       path: AppRoutes.joinRoom,
       name: 'joinRoom',
       pageBuilder:
-          (context, state) => _buildFadeSlidePage(
+          (context, state) => _buildPage(
             context: context,
             state: state,
             child: const JoinRoomScreen(),
@@ -106,7 +148,7 @@ final GoRouter appRouter = GoRouter(
       name: 'selectMember',
       pageBuilder: (context, state) {
         final roomCode = state.pathParameters['roomCode']!;
-        return _buildFadeSlidePage(
+        return _buildPage(
           context: context,
           state: state,
           child: SelectMemberScreen(roomCode: roomCode),
@@ -118,7 +160,7 @@ final GoRouter appRouter = GoRouter(
       name: 'roomDetail',
       pageBuilder: (context, state) {
         final roomCode = state.pathParameters['roomCode']!;
-        return _buildFadeSlidePage(
+        return _buildPage(
           context: context,
           state: state,
           child: RoomDetailScreen(roomCode: roomCode),
@@ -131,7 +173,7 @@ final GoRouter appRouter = GoRouter(
           name: 'expenses',
           pageBuilder: (context, state) {
             final roomCode = state.pathParameters['roomCode']!;
-            return _buildFadeSlidePage(
+            return _buildPage(
               context: context,
               state: state,
               child: ExpensesScreen(roomCode: roomCode),
@@ -143,9 +185,8 @@ final GoRouter appRouter = GoRouter(
               name: 'addExpense',
               pageBuilder: (context, state) {
                 final roomCode = state.pathParameters['roomCode']!;
-                return _buildFadeSlidePage(
-                  context: context,
-                  state: state,
+                return _SheetPage(
+                  key: state.pageKey,
                   child: AddExpenseScreen(roomCode: roomCode),
                 );
               },
@@ -157,7 +198,7 @@ final GoRouter appRouter = GoRouter(
               pageBuilder: (context, state) {
                 final roomCode = state.pathParameters['roomCode']!;
                 final expenseId = state.pathParameters['expenseId']!;
-                return _buildFadeSlidePage(
+                return _buildPage(
                   context: context,
                   state: state,
                   child: ExpenseDetailsScreen(
@@ -176,7 +217,7 @@ final GoRouter appRouter = GoRouter(
           name: 'balances',
           pageBuilder: (context, state) {
             final roomCode = state.pathParameters['roomCode']!;
-            return _buildFadeSlidePage(
+            return _buildPage(
               context: context,
               state: state,
               child: BalancesScreen(roomCode: roomCode),
@@ -188,62 +229,80 @@ final GoRouter appRouter = GoRouter(
   ],
 
   errorBuilder:
-      (context, state) => Scaffold(
-        backgroundColor: const Color(0xFF0F0E1A),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                '404',
-                style: TextStyle(
-                  fontSize: 72,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF6C63FF),
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Sayfa bulunamadı',
-                style: TextStyle(color: Colors.white70, fontSize: 18),
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: () => context.go(AppRoutes.home),
-                child: const Text('Ana Sayfaya Dön'),
-              ),
-            ],
-          ),
+      (context, state) => PaletteScaffold(
+        showAppBar: false,
+        bottom: PaletteButton(
+          label: tr('Ana sayfaya dön', 'Back to home'),
+          onPressed: () => context.go(AppRoutes.home),
+        ),
+        body: PaletteMessage(
+          title: tr('Sayfa bulunamadı', 'Page not found'),
+          description: '404',
         ),
       ),
 );
 
-Page<dynamic> _buildFadeSlidePage({
+/// iOS'un kendi sayfa geçişi: yandan kayar ve kenardan çekerek geri dönülür.
+/// "Hareketi azalt" açıkken yalnızca belirir.
+Page<dynamic> _buildPage({
   required BuildContext context,
   required GoRouterState state,
   required Widget child,
 }) {
-  return CustomTransitionPage<void>(
-    key: state.pageKey,
-    child: child,
-    transitionDuration: const Duration(milliseconds: 280),
-    reverseTransitionDuration: const Duration(milliseconds: 240),
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      const begin = Offset(0.0, 0.05);
-      const end = Offset.zero;
-      final curveTween = CurveTween(curve: Curves.easeOutCubic);
+  if (!MediaQuery.disableAnimationsOf(context)) {
+    return CupertinoPage<void>(key: state.pageKey, child: child);
+  }
+  return _buildFadePage(state: state, child: child);
+}
 
-      final slideAnimation = animation.drive(
-        Tween(begin: begin, end: end).chain(curveTween),
-      );
+Page<dynamic> _buildFadePage({
+  required GoRouterState state,
+  required Widget child,
+}) => CustomTransitionPage<void>(
+  key: state.pageKey,
+  child: child,
+  transitionDuration: Motion.fast,
+  reverseTransitionDuration: Motion.fast,
+  transitionsBuilder:
+      (context, animation, secondaryAnimation, child) => FadeTransition(
+        opacity: animation.drive(CurveTween(curve: Motion.easeOut)),
+        child: child,
+      ),
+);
 
-      final fadeAnimation = animation.drive(
-        Tween<double>(begin: 0.0, end: 1.0).chain(curveTween),
-      );
+/// Sayfayı alttan açılan, aşağı çekerek kapanan bir pencere olarak gösterir.
+class _SheetPage extends Page<void> {
+  const _SheetPage({required super.key, required this.child});
 
-      return FadeTransition(
-        opacity: fadeAnimation,
-        child: SlideTransition(position: slideAnimation, child: child),
+  final Widget child;
+
+  @override
+  Route<void> createRoute(BuildContext context) => ModalBottomSheetRoute<void>(
+    settings: this,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    // Tutamaç sayfanın kendi başlığında; temadaki ikinciyi kapat.
+    showDragHandle: false,
+    // iOS'taki sheet gibi: hızlı başlar, uzun ve yumuşak yavaşlayarak oturur.
+    sheetAnimationStyle:
+        MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : AnimationStyle(
+              duration: const Duration(milliseconds: 520),
+              reverseDuration: const Duration(milliseconds: 380),
+              curve: Motion.sheet,
+              reverseCurve: Motion.sheet.flipped,
+            ),
+    builder: (context) {
+      // Güncel sayfayı ayardan okur; tema ya da dil değişince yenilenir.
+      final page = ModalRoute.of(context)!.settings as _SheetPage;
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          child: page.child,
+        ),
       );
     },
   );

@@ -11,6 +11,7 @@ class BalanceModel extends Equatable {
     required this.netBalance,
     this.owes = const [],
     this.isOwed = const [],
+    this.totalSpent = 0,
   });
 
   final String memberId;
@@ -25,6 +26,9 @@ class BalanceModel extends Equatable {
 
   /// Bu kişiye borçlu olanlar
   final List<DebtRecord> isOwed;
+
+  /// Harcamalardaki toplam payı; borçlar ödense de değişmez.
+  final double totalSpent;
 
   bool get isInDebt => netBalance < 0;
   bool get isInCredit => netBalance > 0;
@@ -69,6 +73,7 @@ class BalanceModel extends Equatable {
     double? netBalance,
     List<DebtRecord>? owes,
     List<DebtRecord>? isOwed,
+    double? totalSpent,
   }) {
     return BalanceModel(
       memberId: memberId ?? this.memberId,
@@ -76,11 +81,19 @@ class BalanceModel extends Equatable {
       netBalance: netBalance ?? this.netBalance,
       owes: owes ?? this.owes,
       isOwed: isOwed ?? this.isOwed,
+      totalSpent: totalSpent ?? this.totalSpent,
     );
   }
 
   @override
-  List<Object?> get props => [memberId, memberName, netBalance, owes, isOwed];
+  List<Object?> get props => [
+    memberId,
+    memberName,
+    netBalance,
+    owes,
+    isOwed,
+    totalSpent,
+  ];
 }
 
 /// Borç kaydı (tek yönlü).

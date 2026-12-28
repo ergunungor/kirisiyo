@@ -3,7 +3,8 @@ import 'app/app.dart';
 import 'core/services/supabase_service.dart';
 import 'core/services/local_storage_service.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:flutter_web_plugins/flutter_web_plugins.dart';
+import 'core/utils/url_strategy_stub.dart'
+    if (dart.library.js_interop) 'core/utils/url_strategy_web.dart';
 
 /// Kırışıyo — Uygulama giriş noktası.
 ///
@@ -16,9 +17,10 @@ import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 ///   4. App çalıştır
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  usePathUrlStrategy();
+  configureUrlStrategy();
 
   await initializeDateFormatting('tr_TR', null);
+  await initializeDateFormatting('en_US', null);
 
   // ── Servis Başlatma ───────────────────────────────────────────────────────
   await LocalStorageService.initialize();

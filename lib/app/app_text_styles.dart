@@ -10,10 +10,22 @@ abstract final class AppTextStyles {
 
   // ── Başlıklar ─────────────────────────────────────────────────────────────
 
+  /// Giriş ekranı başlığı — serif, sadece sahnede kullanılır.
+  /// iOS'ta Georgia, diğer platformlarda sistem serifi.
+  static const TextStyle heroSerif = TextStyle(
+    fontFamily: 'Georgia',
+    fontFamilyFallback: ['Times New Roman', 'serif'],
+    fontSize: 40,
+    fontWeight: FontWeight.w400,
+    color: AppColors.textPrimary,
+    letterSpacing: -1,
+    height: 1.05,
+  );
+
   static const TextStyle displayLarge = TextStyle(
     fontFamily: _fontFamily,
     fontSize: 36,
-    fontWeight: FontWeight.w800,
+    fontWeight: FontWeight.w500,
     color: AppColors.textPrimary,
     letterSpacing: -0.5,
     height: 1.2,
@@ -22,7 +34,7 @@ abstract final class AppTextStyles {
   static const TextStyle displayMedium = TextStyle(
     fontFamily: _fontFamily,
     fontSize: 28,
-    fontWeight: FontWeight.w800,
+    fontWeight: FontWeight.w500,
     color: AppColors.textPrimary,
     letterSpacing: -0.3,
     height: 1.25,
@@ -31,7 +43,7 @@ abstract final class AppTextStyles {
   static const TextStyle headlineLarge = TextStyle(
     fontFamily: _fontFamily,
     fontSize: 24,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
     letterSpacing: -0.2,
     height: 1.3,
@@ -40,7 +52,7 @@ abstract final class AppTextStyles {
   static const TextStyle headlineMedium = TextStyle(
     fontFamily: _fontFamily,
     fontSize: 20,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
     height: 1.35,
   );
@@ -48,7 +60,7 @@ abstract final class AppTextStyles {
   static const TextStyle headlineSmall = TextStyle(
     fontFamily: _fontFamily,
     fontSize: 18,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
     height: 1.4,
   );
@@ -110,7 +122,7 @@ abstract final class AppTextStyles {
   static const TextStyle amountLarge = TextStyle(
     fontFamily: _fontFamily,
     fontSize: 32,
-    fontWeight: FontWeight.w800,
+    fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
     letterSpacing: -1,
   );
@@ -118,7 +130,7 @@ abstract final class AppTextStyles {
   static const TextStyle amountMedium = TextStyle(
     fontFamily: _fontFamily,
     fontSize: 22,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
     letterSpacing: -0.5,
   );
@@ -127,7 +139,7 @@ abstract final class AppTextStyles {
   static const TextStyle roomCode = TextStyle(
     fontFamily: _fontFamily,
     fontSize: 40,
-    fontWeight: FontWeight.w800,
+    fontWeight: FontWeight.w600,
     color: AppColors.primary,
     letterSpacing: 12,
   );

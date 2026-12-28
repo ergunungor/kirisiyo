@@ -1,11 +1,10 @@
+import '../../../core/services/app_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../app/app_colors.dart';
-import '../../../app/app_spacing.dart';
-import '../../../app/app_text_styles.dart';
-import '../../../core/widgets/loading_widget.dart';
-import '../../../core/widgets/state_widgets.dart';
+import '../../../app/kirisiyo_palette.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/palette_widgets.dart';
+import '../../room/models/room_model.dart';
 import '../providers/expense_provider.dart';
 import '../../room/providers/room_provider.dart';
 
@@ -34,118 +33,113 @@ class _ExpenseDetailsScreenState extends State<ExpenseDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.backgroundDark,
-      appBar: AppBar(
-        title: const Text('Harcama Detayı'),
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AppSpacing.maxContentWidth,
-          ),
-          child: Consumer<ExpenseProvider>(
-            builder: (context, provider, _) {
-              if (provider.isLoading) {
-                return const LoadingWidget(message: 'Harcama yükleniyor...');
-              }
+    final c = KirisiyoPalette.of(context);
+    final provider = context.watch<ExpenseProvider>();
+    final members =
+        context.watch<RoomProvider>().currentRoom?.members ??
+        const <MemberModel>[];
+    String nameOf(String id) =>
+        members.where((m) => m.id == id).firstOrNull?.name ?? tr('Bilinmeyen', 'Unknown');
 
-              final expense = provider.selectedExpense;
+    if (provider.isLoading) {
+      return const PaletteScaffold(body: PaletteLoading());
+    }
 
-              if (expense == null || provider.hasError) {
-                return ErrorStateWidget(
-                  message: provider.errorMessage ?? 'Harcama yüklenemedi.',
-                  onRetry: () {},
-                );
-              }
-
-              return ListView(
-                padding: AppSpacing.paddingPage,
-                children: [
-                  // ── Başlık ve Miktar ──────────────────────────────────
-                  Center(
-                    child: Text(
-                      expense.emoji ?? '💰',
-                      style: const TextStyle(fontSize: 64),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    expense.title,
-                    style: AppTextStyles.displayMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    CurrencyFormatter.format(expense.amount),
-                    style: AppTextStyles.amountLarge,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    DateFormatter.formatLong(expense.date),
-                    style: AppTextStyles.bodySmall,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-
-                  // ── Bölüştürme Detayları ──────────────────────────────
-                  Text('Bölüştürme', style: AppTextStyles.headlineSmall),
-                  const SizedBox(height: AppSpacing.md),
-                  if (expense.splits.isEmpty)
-                    Text(
-                      'Bölüştürme bilgisi bulunamadı.',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    )
-                  else
-                    ...expense.splits.map((split) {
-                      final member =
-                          context
-                              .watch<RoomProvider>()
-                              .currentRoom
-                              ?.members
-                              .where((m) => m.id == split.memberId)
-                              .firstOrNull;
-
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                member?.name ?? 'Bilinmeyen Kullanıcı',
-                                style: AppTextStyles.bodyMedium,
-                              ),
-                            ),
-                            Text(
-                              CurrencyFormatter.format(split.amount),
-                              style: AppTextStyles.bodyMedium,
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-
-                  // ── Fiş Fotoğrafı ─────────────────────────────────────
-                  if (expense.photoUrl != null) ...[
-                    const SizedBox(height: AppSpacing.xl),
-                    Text('Fiş', style: AppTextStyles.headlineSmall),
-                    const SizedBox(height: AppSpacing.md),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-                      child: Image.network(
-                        expense.photoUrl!,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ],
-                ],
-              );
-            },
-          ),
+    final expense = provider.selectedExpense;
+    if (expense == null || provider.hasError) {
+      return PaletteScaffold(
+        body: PaletteMessage(
+          title: tr('Harcama yüklenemedi', 'Couldn\'t load the expense'),
+          description: provider.errorMessage ?? '',
+          onRetry: () => provider.loadExpenseById(widget.expenseId),
         ),
+      );
+    }
+
+    final emoji = expense.emoji;
+    return PaletteScaffold(
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: c.shadow,
+            ),
+            child: Column(
+              children: [
+                CircleAvatar(
+                  radius: 32,
+                  backgroundColor: c.muted,
+                  child:
+                      emoji == null || emoji.isEmpty
+                          ? Icon(KirisiyoIcons.receipt, size: 30, color: c.text)
+                          : Text(emoji, style: const TextStyle(fontSize: 32)),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  expense.title,
+                  textAlign: TextAlign.center,
+                  style: paletteText(c.text, 20, FontWeight.w800),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    CurrencyFormatter.format(expense.amount),
+                    style: paletteText(c.text, 44, FontWeight.w800, -1.5),
+                  ),
+                ),
+                Text(
+                  tr(
+                    '${nameOf(expense.paidByMemberId)} ödedi · '
+                        '${DateFormatter.formatLong(expense.date)}',
+                    '${nameOf(expense.paidByMemberId)} paid · '
+                        '${DateFormatter.formatLong(expense.date)}',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: paletteText(c.textSecondary, 14),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          Text(tr('Bölüşüm', 'Split'), style: paletteText(c.text, 20, FontWeight.w800, -.3)),
+          if (expense.splits.isEmpty)
+            Text(
+              tr('Bölüşüm bilgisi yok.', 'No split information.'),
+              style: paletteText(c.textSecondary, 15),
+            ),
+          for (final split in expense.splits)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: c.line)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      nameOf(split.memberId),
+                      style: paletteText(c.text, 16, FontWeight.w700),
+                    ),
+                  ),
+                  Text(
+                    CurrencyFormatter.format(split.amount),
+                    style: paletteText(c.text, 16, FontWeight.w800),
+                  ),
+                ],
+              ),
+            ),
+          if (expense.photoUrl != null) ...[
+            const SizedBox(height: 28),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Image.network(expense.photoUrl!, fit: BoxFit.cover),
+            ),
+          ],
+        ],
       ),
     );
   }

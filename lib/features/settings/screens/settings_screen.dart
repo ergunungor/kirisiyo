@@ -1,0 +1,298 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/kirisiyo_palette.dart';
+import '../../../app/router.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/services/app_settings.dart';
+import '../../../shared/widgets/palette_widgets.dart';
+
+/// Ayarlar: tema, dil ve gizlilik.
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KirisiyoPalette.of(context);
+    final settings = AppSettings.instance;
+    final label = paletteText(c.textSecondary, 14, FontWeight.w700);
+
+    return PaletteScaffold(
+      bottom: Text(
+        'Kırışıyo v${AppConstants.appVersion}',
+        textAlign: TextAlign.center,
+        style: paletteText(c.textSecondary, 12),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          PaletteTitle(tr('Ayarlar', 'Settings')),
+          const SizedBox(height: 28),
+          Text(tr('Görünüm', 'Appearance'), style: label),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (final (mode, name) in [
+                (ThemeMode.system, tr('Otomatik', 'Auto')),
+                (ThemeMode.light, tr('Açık', 'Light')),
+                (ThemeMode.dark, tr('Koyu', 'Dark')),
+              ]) ...[
+                if (mode != ThemeMode.system) const SizedBox(width: 12),
+                Expanded(
+                  child: _ThemeTile(
+                    mode: mode,
+                    name: name,
+                    selected: settings.themeMode == mode,
+                    onTap: () => settings.setThemeMode(mode),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 28),
+          Text(tr('Dil', 'Language'), style: label),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: ShapeDecoration(
+              color: c.muted,
+              shape: const StadiumBorder(),
+            ),
+            child: Row(
+              children: [
+                for (final (code, name) in [
+                  (null, tr('Otomatik', 'Auto')),
+                  ('tr', 'Türkçe'),
+                  ('en', 'English'),
+                ])
+                  Expanded(
+                    child: _Segment(
+                      name: name,
+                      selected: settings.chosenLanguage == code,
+                      onTap: () => settings.setLanguage(code),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          _LinkCard(
+            title: tr('Gizlilik', 'Privacy'),
+            subtitle: tr(
+              'Neleri saklıyoruz, kimler görür',
+              'What we store and who sees it',
+            ),
+            onTap: () => context.push(AppRoutes.privacy),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Temanın küçük önizlemesi; "Otomatik" yarı açık yarı koyu görünür.
+class _ThemeTile extends StatelessWidget {
+  const _ThemeTile({
+    required this.mode,
+    required this.name,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ThemeMode mode;
+  final String name;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KirisiyoPalette.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: name,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(
+          children: [
+            Container(
+              height: 120,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: selected ? c.green : c.line,
+                  width: selected ? 2.5 : 1,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(17),
+                child: switch (mode) {
+                  ThemeMode.light => const _Preview(KirisiyoPalette.light),
+                  ThemeMode.dark => const _Preview(KirisiyoPalette.dark),
+                  ThemeMode.system => const Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _Preview(KirisiyoPalette.light),
+                      ClipRect(
+                        clipper: _RightHalf(),
+                        child: _Preview(KirisiyoPalette.dark),
+                      ),
+                    ],
+                  ),
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              name,
+              style: paletteText(
+                selected ? c.text : c.textSecondary,
+                14,
+                selected ? FontWeight.w800 : FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Preview extends StatelessWidget {
+  const _Preview(this.palette);
+
+  final KirisiyoPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double width, double height, Color color) => Container(
+      width: width,
+      height: height,
+      decoration: ShapeDecoration(color: color, shape: const StadiumBorder()),
+    );
+    return ColoredBox(
+      color: palette.canvas,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            bar(40, 9, palette.text),
+            const SizedBox(height: 12),
+            bar(double.infinity, 6, palette.muted),
+            const SizedBox(height: 7),
+            bar(double.infinity, 6, palette.muted),
+            const Spacer(),
+            bar(double.infinity, 16, palette.green),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RightHalf extends CustomClipper<Rect> {
+  const _RightHalf();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(size.width / 2, 0, size.width, size.height);
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Rect> oldClipper) => false;
+}
+
+class _Segment extends StatelessWidget {
+  const _Segment({
+    required this.name,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String name;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KirisiyoPalette.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: ShapeDecoration(
+            color: selected ? c.green : Colors.transparent,
+            shape: const StadiumBorder(),
+          ),
+          child: Text(
+            name,
+            style: paletteText(
+              selected ? c.onGreen : c.text,
+              14,
+              FontWeight.w800,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LinkCard extends StatelessWidget {
+  const _LinkCard({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KirisiyoPalette.of(context);
+    final radius = BorderRadius.circular(24);
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: radius, boxShadow: c.shadow),
+      child: Material(
+        color: c.card,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: paletteText(c.text, 17, FontWeight.w800),
+                      ),
+                      Text(subtitle, style: paletteText(c.textSecondary, 13)),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: c.textSecondary),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

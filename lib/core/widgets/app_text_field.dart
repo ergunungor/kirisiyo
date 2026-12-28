@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
 import '../../app/app_text_styles.dart';
@@ -125,42 +126,165 @@ class AppAmountTextField extends StatelessWidget {
 }
 
 /// Oda kodu metin alanı.
-class AppRoomCodeTextField extends StatelessWidget {
+class AppRoomCodeTextField extends StatefulWidget {
   const AppRoomCodeTextField({
     super.key,
     required this.controller,
     this.validator,
     this.onChanged,
     this.autofocus = true,
+    this.length = 8,
   });
 
   final TextEditingController controller;
   final FormFieldValidator<String>? validator;
   final ValueChanged<String>? onChanged;
   final bool autofocus;
+  final int length;
+
+  @override
+  State<AppRoomCodeTextField> createState() => _AppRoomCodeTextFieldState();
+}
+
+/// Oda kodu girişi: kod uzunluğu kadar hücre.
+/// Görünmez bir TextField klavyeyi ve yapıştırmayı yönetir.
+class _AppRoomCodeTextFieldState extends State<AppRoomCodeTextField> {
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_refresh);
+    _focus.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_refresh);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
-      controller: controller,
-      validator: validator,
-      onChanged: onChanged,
-      autofocus: autofocus,
-      maxLength: 8,
-      textCapitalization: TextCapitalization.characters,
-      textAlign: TextAlign.center,
-      keyboardType: TextInputType.text,
-      style: AppTextStyles.roomCode,
-      decoration: const InputDecoration(
-        hintText: '--------',
-        counterText: '',
-        hintStyle: TextStyle(
-          fontSize: 40,
-          fontWeight: FontWeight.w800,
-          color: AppColors.textDisabled,
-          letterSpacing: 12,
+    final text = widget.controller.text;
+    return FormField<String>(
+      validator: (_) => widget.validator?.call(widget.controller.text),
+      autovalidateMode: AutovalidateMode.disabled,
+      builder: (state) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _focus.requestFocus,
+              child: SizedBox(
+                height: 56,
+                child: Stack(
+                  children: [
+                    Row(
+                      children: List.generate(widget.length, (i) {
+                        final isCurrent = _focus.hasFocus && i == text.length;
+                        final char = i < text.length ? text[i] : '';
+                        return Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              left: i == 0 ? 0 : AppSpacing.xs + 2,
+                            ),
+                            child: _CodeCell(char: char, isCurrent: isCurrent),
+                          ),
+                        );
+                      }),
+                    ),
+                    Positioned.fill(
+                      child: Opacity(
+                        opacity: 0,
+                        child: TextField(
+                          controller: widget.controller,
+                          focusNode: _focus,
+                          autofocus: widget.autofocus,
+                          maxLength: widget.length,
+                          keyboardType: TextInputType.visiblePassword,
+                          textCapitalization: TextCapitalization.characters,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[A-Za-z0-9]'),
+                            ),
+                            TextInputFormatter.withFunction(
+                              (old, v) => v.copyWith(
+                                text: v.text.toUpperCase(),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) {
+                            // Yazmaya başlayınca eski hata mesajını temizle
+                            if (state.hasError) state.reset();
+                            widget.onChanged?.call(v);
+                          },
+                          decoration: const InputDecoration(
+                            counterText: '',
+                            border: InputBorder.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (state.hasError)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: Text(
+                  state.errorText!,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.debtRed,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CodeCell extends StatelessWidget {
+  const _CodeCell({required this.char, required this.isCurrent});
+
+  final String char;
+  final bool isCurrent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        border: Border.all(
+          color: isCurrent ? AppColors.primary : AppColors.divider,
+          width: isCurrent ? 1.5 : 1,
         ),
       ),
+      alignment: Alignment.center,
+      child: isCurrent
+          ? Container(width: 1.5, height: 22, color: AppColors.primary)
+          : Text(
+              char,
+              style: const TextStyle(
+                fontFamily: 'Menlo',
+                fontFamilyFallback: ['Courier New', 'monospace'],
+                fontSize: 20,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
+              ),
+            ),
     );
   }
 }

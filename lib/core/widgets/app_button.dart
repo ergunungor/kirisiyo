@@ -97,28 +97,19 @@ class _PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Mürekkep rengi düz buton: gradient ve glow yok.
+    const onInk = AppColors.backgroundDark;
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: onPressed == null
-            ? null
-            : AppColors.primaryGradient,
-        color: onPressed == null ? AppColors.textDisabled : null,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        boxShadow: onPressed == null
-            ? null
-            : [
-                BoxShadow(
-                  color: AppColors.shadowDark,
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+        color:
+            onPressed == null ? AppColors.textDisabled : AppColors.textPrimary,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
           child: Center(
             child: isLoading
                 ? const SizedBox(
@@ -126,17 +117,20 @@ class _PrimaryButton extends StatelessWidget {
                     height: 22,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.5,
-                      color: Colors.white,
+                      color: onInk,
                     ),
                   )
                 : Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (icon != null) ...[
-                        Icon(icon, size: 20, color: Colors.white),
+                        Icon(icon, size: 20, color: onInk),
                         const SizedBox(width: AppSpacing.sm),
                       ],
-                      Text(label, style: AppTextStyles.labelLarge),
+                      Text(
+                        label,
+                        style: AppTextStyles.labelLarge.copyWith(color: onInk),
+                      ),
                     ],
                   ),
           ),

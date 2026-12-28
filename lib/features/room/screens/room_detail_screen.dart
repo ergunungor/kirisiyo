@@ -1,22 +1,21 @@
+import '../../../core/utils/share_invite.dart';
+import '../../../core/services/app_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kirisiyo/core/constants/app_constants.dart';
 import 'package:provider/provider.dart';
-import '../../../app/app_colors.dart';
 import '../../../app/app_spacing.dart';
-import '../../../app/app_text_styles.dart';
 import '../../../app/router.dart';
-import '../../../core/widgets/loading_widget.dart';
-import '../../../core/widgets/state_widgets.dart';
-import '../../../shared/widgets/shared_widgets.dart';
 import '../providers/room_provider.dart';
+import '../widgets/members_tab.dart';
+import '../../../shared/widgets/palette_widgets.dart';
+import '../../../shared/widgets/motion.dart';
 import 'package:flutter/services.dart';
 import '../../expense/screens/expenses_screen.dart';
-import '../../../core/widgets/app_button.dart';
 import '../../balance/screens/balances_screen.dart';
-import '../../../core/widgets/app_text_field.dart';
 import 'package:kirisiyo/core/services/local_storage_service.dart';
-import '../../../shared/widgets/liquid_glass_nav_bar.dart';
+import '../../../app/kirisiyo_palette.dart';
+import '../../../shared/widgets/glass/room_nav_bar.dart';
 
 /// Oda detay ekranı (ana hub).
 ///
@@ -44,10 +43,16 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
   bool _ibanInitialized = false;
 
   @override
-void initState() {
-  super.initState();
+  void initState() {
+    super.initState();
+    // NOT: postFrameCallback KULLANMIYORUZ — loadRoomByCode senkron olarak
+    // isLoading=true set ediyor (await'ten önce), bu yüzden ilk build'den
+    // önce çağırmak gerekiyor; yoksa ilk frame "isLoading=false, room=null"
+    // görüp yanlış bir ara-durum çizebiliyor.
+    _initRoom();
+  }
 
-  WidgetsBinding.instance.addPostFrameCallback((_) async {
+  Future<void> _initRoom() async {
     final roomProvider = context.read<RoomProvider>();
     await roomProvider.loadRoomByCode(widget.roomCode);
     if (!mounted) return;
@@ -58,9 +63,12 @@ void initState() {
       await LocalStorageService.remove(AppConstants.prefCurrentMemberId);
       if (!mounted) return;
       context.go(
-  AppRoutes.home,
-  extra: 'Bu oda artık mevcut değil. Silinmiş olabilir.',
-);
+        AppRoutes.home,
+        extra: tr(
+          'Bu oda artık mevcut değil. Silinmiş olabilir.',
+          'This room no longer exists. It may have been deleted.',
+        ),
+      );
       return;
     }
 
@@ -68,8 +76,7 @@ void initState() {
       // Oda var ama kayıtlı üye artık geçersiz — tekrar sor
       context.go(AppRoutes.selectMemberPath(widget.roomCode));
     }
-  });
-}
+  }
 
   @override
   void dispose() {
@@ -84,33 +91,43 @@ void initState() {
       builder: (context, provider, _) {
         final room = provider.currentRoom;
 
+        final c = KirisiyoPalette.of(context);
+
         return Scaffold(
-          backgroundColor: AppColors.backgroundDark,
+          extendBody: true,
+          backgroundColor: c.canvas,
           appBar: AppBar(
+            leading: BackButton(
+              onPressed:
+                  () =>
+                      context.canPop()
+                          ? context.pop()
+                          : context.go(AppRoutes.home),
+            ),
+            backgroundColor: c.canvas,
+            foregroundColor: c.text,
+            iconTheme: IconThemeData(color: c.text),
+            surfaceTintColor: Colors.transparent,
+            systemOverlayStyle:
+                c.brightness == Brightness.dark
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark,
             title: Text(
-              room?.name ?? 'Oda',
+              room?.name ?? tr('Oda', 'Room'),
+              style: TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: c.text,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             actions: [
               IconButton(
-                onPressed: () async {
-                  // Senin bulduğun AppConstants metodunu çağırıyoruz
-                  final shareLink = AppConstants.roomInviteLink(
-                    widget.roomCode,
-                  );
-                  await Clipboard.setData(ClipboardData(text: shareLink));
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        duration: Duration(seconds: 2),
-                        content: Text('Davet bağlantısı kopyalandı!'),
-                      ),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.ios_share_rounded),
-                tooltip: 'Odayı Paylaş',
+                onPressed: () => context.push(AppRoutes.settings),
+                icon: Icon(KirisiyoIcons.settings, color: c.text),
+                tooltip: tr('Ayarlar', 'Settings'),
               ),
             ],
           ),
@@ -121,27 +138,21 @@ void initState() {
               ),
               child:
                   provider.isLoading
-                      ? const LoadingWidget(message: 'Oda yükleniyor...')
+                      ? const PaletteLoading()
                       : provider.hasError
-                      ? ErrorStateWidget(
-                        message: provider.errorMessage ?? 'Oda yüklenemedi.',
+                      ? PaletteMessage(
+                        title: tr('Oda yüklenemedi', 'Couldn\'t load the room'),
+                        description: provider.errorMessage ?? '',
                         onRetry: () => provider.loadRoomByCode(widget.roomCode),
                       )
-                      : _buildBody(context, provider),
+                      // Sekme değişince yeni içerik kısa bir geçişle gelir.
+                      : FadeIn(
+                        key: ValueKey(_selectedTab),
+                        child: _buildBody(context, provider),
+                      ),
             ),
           ),
           bottomNavigationBar: _buildBottomNav(),
-          floatingActionButton:
-              _selectedTab == 0
-                  ? FloatingActionButton.extended(
-                    onPressed:
-                        () => context.push(
-                          AppRoutes.addExpensePath(widget.roomCode),
-                        ),
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Harcama Ekle'),
-                  )
-                  : null,
         );
       },
     );
@@ -174,123 +185,18 @@ void initState() {
       _ibanInitialized = true;
     }
 
-    return SingleChildScrollView(
-      child: Padding(
-        padding: AppSpacing.paddingPage,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Oda Kodu',
-              style: AppTextStyles.labelMedium.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(room.code, style: AppTextStyles.roomCode),
-            const SizedBox(height: AppSpacing.xl),
-            Text(
-              'Katılımcılar (${room.members.length})',
-              style: AppTextStyles.headlineSmall,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            ...room.members.map(
-              (member) => Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Row(
-                  children: [
-                    MemberAvatar(name: member.name),
-                    const SizedBox(width: AppSpacing.md),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(member.name, style: AppTextStyles.bodyLarge),
-                        if (member.fullName != null &&
-                            member.fullName!.isNotEmpty)
-                          Text(
-                            member.fullName!,
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                      ],
-                    ),
-                    if (provider.currentMember?.id == member.id) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.radiusRound,
-                          ),
-                        ),
-                        child: Text(
-                          'Ben',
-                          style: AppTextStyles.labelSmall.copyWith(
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-
-            // ── Ödeme Bilgileri (Ad Soyad + IBAN) ──
-            const SizedBox(height: AppSpacing.xl),
-            Text('Ödeme Bilgilerin', style: AppTextStyles.headlineSmall),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Sana borcu olanlar transfer yaparken bu Ad Soyad ve IBAN bilgilerini görsün.',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              label: 'Ad Soyad (Banka Hesabı Sahibi)',
-              hint: 'Örn: Ahmet Yılmaz',
-              controller: _fullNameController,
-              prefixIcon: Icons.badge_rounded,
-              textCapitalization: TextCapitalization.words,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              label: 'IBAN',
-              hint: 'TR00 0000 0000 0000 0000 0000 00',
-              controller: _ibanController,
-              prefixIcon: Icons.account_balance_rounded,
-              textCapitalization: TextCapitalization.characters,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppButton(
-              label: 'Bilgileri Kaydet',
-              variant: AppButtonVariant.secondary,
-              icon: Icons.save_rounded,
-              isFullWidth: false,
-              onPressed: () => _savePaymentInfo(context, provider),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-
-            // ── Odadan Çık Butonu ──
-            AppButton(
-              label: 'Odadan Çık',
-              variant: AppButtonVariant.danger,
-              icon: Icons.logout_rounded,
-              onPressed: () => _confirmLeaveRoom(context, provider),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-          ],
-        ),
-      ),
+    return MembersTab(
+      room: room,
+      currentMemberId: provider.currentMember?.id,
+      fullNameController: _fullNameController,
+      ibanController: _ibanController,
+      onShare: _shareInvite,
+      onSave: () => _savePaymentInfo(context, provider),
+      onLeave: () => _confirmLeaveRoom(context, provider),
     );
   }
+
+  Future<void> _shareInvite() => shareInvite(context, widget.roomCode);
 
   Future<void> _savePaymentInfo(
     BuildContext context,
@@ -304,20 +210,20 @@ void initState() {
 
     if (rawIban.isNotEmpty && !RegExp(r'^TR\d{24}$').hasMatch(rawIban)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           duration: Duration(seconds: 2),
           content: Text(
-            'Geçerli bir IBAN girin (TR ile başlamalı, 26 karakter).',
+            tr(
+              'Geçerli bir IBAN girin (TR ile başlamalı, 26 karakter).',
+              'Enter a valid IBAN (starts with TR, 26 characters).',
+            ),
           ),
         ),
       );
       return;
     }
 
-    await provider.updateMyPaymentInfo(
-      fullName: fullName.isEmpty ? null : fullName,
-      iban: rawIban.isEmpty ? null : rawIban,
-    );
+    await provider.updateMyPaymentInfo(fullName: fullName, iban: rawIban);
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -325,8 +231,12 @@ void initState() {
           duration: Duration(seconds: 2),
           content: Text(
             provider.hasError
-                ? (provider.errorMessage ?? 'Bilgiler kaydedilemedi.')
-                : 'Ödeme bilgilerin kaydedildi.',
+                ? (provider.errorMessage ??
+                    tr(
+                      'Bilgiler kaydedilemedi.',
+                      'Couldn\'t save your details.',
+                    ))
+                : tr('Ödeme bilgilerin kaydedildi.', 'Payment details saved.'),
           ),
         ),
       );
@@ -341,21 +251,30 @@ void initState() {
       context: context,
       builder:
           (dialogContext) => AlertDialog(
-            backgroundColor: AppColors.surface,
-            title: const Text('Odadan Çık'),
-            content: const Text(
-              'Bu odadan çıkmak istediğine emin misin? Tekrar girmek için oda koduna ihtiyacın olacak.',
+            backgroundColor: KirisiyoPalette.of(context).card,
+            title: Text(
+              tr('Odadan Çık', 'Leave room'),
+              style: TextStyle(color: KirisiyoPalette.of(context).text),
+            ),
+            content: Text(
+              tr(
+                'Bu odadan çıkmak istediğine emin misin? Tekrar girmek için oda koduna ihtiyacın olacak.',
+                'Leave this room? You\'ll need the room code to get back in.',
+              ),
+              style: TextStyle(
+                color: KirisiyoPalette.of(context).textSecondary,
+              ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Vazgeç'),
+                child: Text(tr('Vazgeç', 'Cancel')),
               ),
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text(
-                  'Odadan Çık',
-                  style: TextStyle(color: AppColors.debtRed),
+                child: Text(
+                  tr('Odadan Çık', 'Leave room'),
+                  style: TextStyle(color: Color(0xFFD13F5C)),
                 ),
               ),
             ],
@@ -371,26 +290,10 @@ void initState() {
   }
 
   Widget _buildBottomNav() {
-    return LiquidGlassNavBar(
+    return RoomNavBar(
       selectedIndex: _selectedTab,
-      onDestinationSelected: (index) => setState(() => _selectedTab = index),
-      items: const [
-        LiquidNavItem(
-          icon: Icons.view_agenda_outlined,
-          selectedIcon: Icons.view_agenda_rounded,
-          label: 'Harcamalar',
-        ),
-        LiquidNavItem(
-          icon: Icons.pie_chart_outline_rounded,
-          selectedIcon: Icons.pie_chart_rounded,
-          label: 'Bakiyeler',
-        ),
-        LiquidNavItem(
-          icon: Icons.diversity_3_outlined,
-          selectedIcon: Icons.diversity_3_rounded,
-          label: 'Üyeler',
-        ),
-      ],
+      onSelected: (index) => setState(() => _selectedTab = index),
+      onAdd: () => context.push(AppRoutes.addExpensePath(widget.roomCode)),
     );
   }
 }

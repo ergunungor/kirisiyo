@@ -108,19 +108,15 @@ class ExpenseProvider extends ChangeNotifier {
   /// Harcamayı siler.
 
   Future<void> deleteExpense(String expenseId) async {
-    _setLoading();
-
     try {
-      // Veritabanından sil
       await _expenseRepository.deleteExpense(expenseId);
 
-      // Ekrandaki listeden de çıkar ve UI'a haber ver
       _expenses = _expenses.where((e) => e.id != expenseId).toList();
-      notifyListeners(); // <-- Bunu mutlaka ekle ki sildiğin an ekrandan da kaysın
-
-      _setSuccess();
+      notifyListeners(); // _setSuccess() yerine sadece notifyListeners() kullanıyoruz
     } catch (e) {
-      _setError(e.toString());
+      // _setError(e.toString()); <-- BU SATIRI TAMAMEN SİL!
+      // Sayfanın çökmesine neden olan suçlu bu.
+      rethrow; // Hatayı sadece UI'daki confirmDismiss'e fırlatıyoruz, o SnackBar gösterecek.
     }
   }
 

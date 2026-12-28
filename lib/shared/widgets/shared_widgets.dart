@@ -49,15 +49,6 @@ class MemberAvatar extends StatelessWidget {
             isSelected
                 ? Border.all(color: AppColors.primary, width: 2.5)
                 : null,
-        boxShadow:
-            isSelected
-                ? [
-                  BoxShadow(
-                    color: AppColors.primary.withOpacity(0.4),
-                    blurRadius: 8,
-                  ),
-                ]
-                : null,
       ),
       child: Center(
         child: Text(
