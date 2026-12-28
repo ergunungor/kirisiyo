@@ -98,6 +98,23 @@ class SettingsScreen extends StatelessWidget {
             ),
             onTap: () => _confirmDelete(context),
           ),
+          const SizedBox(height: 28),
+          Text(tr('Yapanlar', 'Made by'), style: label),
+          const SizedBox(height: 10),
+          for (final name in const [
+            'Ergün Üngör',
+            'Adem Orkun Akbulut',
+            'Çağrı Peköz',
+            'Emre Dertli',
+            'Yunus Emre Kirazlı',
+          ])
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(
+                name,
+                style: paletteText(c.text, 16, FontWeight.w700),
+              ),
+            ),
         ],
       ),
     );
