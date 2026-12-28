@@ -123,7 +123,8 @@ class RoomProvider extends ChangeNotifier {
 
   /// Oda koduna göre odayı yükler ve varsa önceden seçilmiş üyeyi eşleştirir.
   Future<void> loadRoomByCode(String code) async {
-    _setLoading();
+    // Oda zaten elimizdeyse hemen göster, arkada tazele.
+    if (_currentRoom?.code != code) _setLoading();
 
     try {
       final room = await _roomRepository.getRoomByCode(code);

@@ -55,12 +55,16 @@ class ExpenseProvider extends ChangeNotifier {
   /// Oda harcamalarını yükler.
   ///
   /// TODO [Developer 3]: [_expenseRepository.getExpensesByRoom] çağrısı yapın.
+  String? _loadedRoomId;
+
   Future<void> loadExpenses(String roomId) async {
-    _setLoading();
+    // Aynı odanın listesi ekrandayken yükleniyor göstergesine dönme.
+    if (_loadedRoomId != roomId) _setLoading();
 
     try {
       // TODO [Developer 3]: Repository çağrısını implement edin.
       _expenses = await _expenseRepository.getExpensesByRoom(roomId);
+      _loadedRoomId = roomId;
       _setSuccess();
     } catch (e) {
       _setError(e.toString());
