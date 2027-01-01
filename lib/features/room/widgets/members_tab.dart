@@ -18,6 +18,7 @@ class MembersTab extends StatelessWidget {
     required this.onShare,
     required this.onSave,
     required this.onLeave,
+    this.onDelete,
   });
 
   final RoomModel room;
@@ -27,6 +28,9 @@ class MembersTab extends StatelessWidget {
   final VoidCallback onShare;
   final VoidCallback onSave;
   final VoidCallback onLeave;
+
+  /// Yalnızca odayı kurana verilir.
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +46,10 @@ class MembersTab extends StatelessWidget {
         MediaQuery.paddingOf(context).bottom + 16,
       ),
       children: [
-        Text(tr('Üyeler', 'Members'), style: paletteText(c.text, 34, FontWeight.w800, -1)),
+        Text(
+          tr('Üyeler', 'Members'),
+          style: paletteText(c.text, 34, FontWeight.w800, -1),
+        ),
         const SizedBox(height: 16),
         _CodeCard(code: room.code, onShare: onShare),
         const SizedBox(height: 28),
@@ -90,7 +97,10 @@ class MembersTab extends StatelessWidget {
         const SizedBox(height: 28),
         Text(tr('Ödeme bilgilerin', 'Your payment details'), style: section),
         Text(
-          tr('Odadaki herkes bu bilgileri görebilir.', 'Everyone in this room can see these.'),
+          tr(
+            'Odadaki herkes bu bilgileri görebilir.',
+            'Everyone in this room can see these.',
+          ),
           style: paletteText(c.textSecondary, 13),
         ),
         const SizedBox(height: 12),
@@ -127,6 +137,14 @@ class MembersTab extends StatelessWidget {
             style: paletteText(c.red, 15, FontWeight.w800),
           ),
         ),
+        if (onDelete != null)
+          TextButton(
+            onPressed: onDelete,
+            child: Text(
+              tr('Odayı herkes için sil', 'Delete room for everyone'),
+              style: paletteText(c.red, 15, FontWeight.w800),
+            ),
+          ),
       ],
     );
   }
@@ -168,7 +186,10 @@ class _CodeCardState extends State<_CodeCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(tr('Oda kodu', 'Room code'), style: paletteText(c.textSecondary, 14)),
+          Text(
+            tr('Oda kodu', 'Room code'),
+            style: paletteText(c.textSecondary, 14),
+          ),
           Row(
             children: [
               Expanded(

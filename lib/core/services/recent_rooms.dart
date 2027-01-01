@@ -52,6 +52,13 @@ class RecentRooms {
   static Future<void> remove(String code) =>
       _write([...all().where((r) => r.code != code)]);
 
+  /// Listeden kaldırılan odayı eski sırasına geri koyar.
+  static Future<void> insert(int index, RecentRoom room) {
+    final rooms = all().where((r) => r.code != room.code).toList();
+    rooms.insert(index.clamp(0, rooms.length), room);
+    return _write(rooms);
+  }
+
   static Future<void> clear() => LocalStorageService.remove(_key);
 
   static Future<void> _write(List<RecentRoom> rooms) =>

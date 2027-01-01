@@ -1,3 +1,4 @@
+import '../../core/utils/formatters.dart';
 import 'package:flutter/material.dart';
 import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
@@ -112,7 +113,7 @@ class AmountDisplay extends StatelessWidget {
     final absAmount = amount.abs();
 
     return Text(
-      '$sign₺${absAmount.toStringAsFixed(2)}',
+      '$sign${CurrencyFormatter.format(absAmount)}',
       style: (style ?? AppTextStyles.bodyLarge).copyWith(color: color),
     );
   }

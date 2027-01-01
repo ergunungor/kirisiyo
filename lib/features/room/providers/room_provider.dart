@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/room_model.dart';
 import '../repositories/room_repository.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/services/local_storage_service.dart';
 
 /// Oda yönetimi state enum'u.
@@ -52,6 +53,14 @@ class RoomProvider extends ChangeNotifier {
   String? _generatedRoomCode;
   String? get generatedRoomCode => _generatedRoomCode;
 
+  /// Tutarlar her zaman açık odanın biriminde yazılır.
+  @override
+  void notifyListeners() {
+    CurrencyFormatter.code =
+        _currentRoom?.currency ?? AppConstants.defaultCurrency;
+    super.notifyListeners();
+  }
+
   // ── Aksiyon Metodları ────────────────────────────────────────────────────
 
   /// Oda oluşturma flow'unda üye ismi ekler.
@@ -66,7 +75,12 @@ class RoomProvider extends ChangeNotifier {
     );
 
     if (isDuplicate) {
-      _setError(tr('Bu isim zaten listeye eklenmiş.', 'This name is already on the list.'));
+      _setError(
+        tr(
+          'Bu isim zaten listeye eklenmiş.',
+          'This name is already on the list.',
+        ),
+      );
       return;
     }
 
@@ -101,6 +115,7 @@ class RoomProvider extends ChangeNotifier {
   Future<void> createRoom({
     required String name,
     required List<String> memberNames,
+    String currency = AppConstants.defaultCurrency,
   }) async {
     _setLoading();
 
@@ -108,6 +123,7 @@ class RoomProvider extends ChangeNotifier {
       final room = await _roomRepository.createRoom(
         name: name,
         memberNames: memberNames,
+        currency: currency,
       );
       _currentRoom = room;
       _generatedRoomCode = room.code;
@@ -203,6 +219,14 @@ class RoomProvider extends ChangeNotifier {
     _pendingMemberNames = [];
     _generatedRoomCode = null;
     notifyListeners();
+  }
+
+  /// Odayı veritabanından herkes için siler. Silinemezse hata fırlatır.
+  Future<void> deleteRoom() async {
+    final room = _currentRoom;
+    if (room == null) return;
+    await _roomRepository.deleteRoom(room.id);
+    await leaveRoom();
   }
 
   /// Odadan çıkar: local session bilgisini temizler ve state'i sıfırlar.

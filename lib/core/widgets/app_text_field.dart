@@ -1,3 +1,4 @@
+import '../utils/formatters.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../app/app_colors.dart';
@@ -110,7 +111,7 @@ class AppAmountTextField extends StatelessWidget {
         hintStyle: AppTextStyles.amountLarge.copyWith(
           color: AppColors.textDisabled,
         ),
-        prefixText: '₺ ',
+        prefixText: '${CurrencyFormatter.symbol} ',
         prefixStyle: AppTextStyles.amountLarge.copyWith(
           color: AppColors.textSecondary,
         ),

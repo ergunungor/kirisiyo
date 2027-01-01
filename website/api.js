@@ -70,12 +70,13 @@ export async function joinRoom(code) {
 }
 export const claimMember = (memberId) => rpc('claim_room_member', { p_member_id: memberId });
 
-export async function createRoom(name, memberNames) {
+export async function createRoom(name, memberNames, currency = 'TRY') {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = [...crypto.getRandomValues(new Uint8Array(8))].map((n) => chars[n % 32]).join('');
     try {
-      return await rpc('create_room', { p_code: code, p_name: name, p_member_names: memberNames });
+      const extra = currency === 'TRY' ? {} : { p_currency: currency };
+      return await rpc('create_room', { p_code: code, p_name: name, p_member_names: memberNames, ...extra });
     } catch (e) {
       if (e.code !== '23505') throw e;
     }

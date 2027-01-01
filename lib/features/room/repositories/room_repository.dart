@@ -10,6 +10,7 @@ abstract interface class IRoomRepository {
   Future<RoomModel> createRoom({
     required String name,
     required List<String> memberNames,
+    String currency,
   });
 
   Future<RoomModel> getRoomByCode(String code);
@@ -30,6 +31,8 @@ abstract interface class IRoomRepository {
   });
 
   Future<void> claimMember(String memberId);
+
+  Future<void> deleteRoom(String roomId);
 }
 
 /// Oda repository implementasyonu.
@@ -43,6 +46,7 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
   Future<RoomModel> createRoom({
     required String name,
     required List<String> memberNames,
+    String currency = 'TRY',
   }) async {
     // Odalar yalnızca sunucudaki create_room() ile açılır (RLS).
     for (var attempt = 0; attempt < 5; attempt++) {
@@ -53,18 +57,33 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
             'p_code': RoomCodeGenerator.generate(),
             'p_name': name,
             'p_member_names': memberNames,
+            // TL'de gönderilmez: SQL güncellenmemiş sunucuda da çalışır.
+            if (currency != 'TRY') 'p_currency': currency,
           },
         );
         return RoomModel.fromJson(response as Map<String, dynamic>);
       } on PostgrestException catch (e) {
         if (e.code == '23505') continue; // Kod kullanımda, yenisini dene
-        throw BackendException(tr('Oda oluşturulurken bir hata oluştu: $e', 'Couldn\'t create the room: $e'));
+        throw BackendException(
+          tr(
+            'Oda oluşturulurken bir hata oluştu: $e',
+            'Couldn\'t create the room: $e',
+          ),
+        );
       } catch (e) {
-        throw BackendException(tr('Oda oluşturulurken bir hata oluştu: $e', 'Couldn\'t create the room: $e'));
+        throw BackendException(
+          tr(
+            'Oda oluşturulurken bir hata oluştu: $e',
+            'Couldn\'t create the room: $e',
+          ),
+        );
       }
     }
     throw BackendException(
-      tr('Benzersiz oda kodu üretilemedi, lütfen tekrar deneyin.', 'Couldn\'t generate a room code, please try again.'),
+      tr(
+        'Benzersiz oda kodu üretilemedi, lütfen tekrar deneyin.',
+        'Couldn\'t generate a room code, please try again.',
+      ),
     );
   }
 
@@ -75,14 +94,21 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
       final response = await client.rpc('join_room', params: {'p_code': code});
 
       if (response == null) {
-        throw NotFoundException(tr('Bu kod ile bir oda bulunamadı.', 'No room found with this code.'));
+        throw NotFoundException(
+          tr('Bu kod ile bir oda bulunamadı.', 'No room found with this code.'),
+        );
       }
 
       return RoomModel.fromJson(response as Map<String, dynamic>);
     } on RepositoryException {
       rethrow;
     } catch (e) {
-      throw BackendException(tr('Oda getirilirken bir hata oluştu: $e', 'Couldn\'t load the room: $e'));
+      throw BackendException(
+        tr(
+          'Oda getirilirken bir hata oluştu: $e',
+          'Couldn\'t load the room: $e',
+        ),
+      );
     }
   }
 
@@ -104,7 +130,12 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
     } on RepositoryException {
       rethrow;
     } catch (e) {
-      throw BackendException(tr('Oda getirilirken bir hata oluştu: $e', 'Couldn\'t load the room: $e'));
+      throw BackendException(
+        tr(
+          'Oda getirilirken bir hata oluştu: $e',
+          'Couldn\'t load the room: $e',
+        ),
+      );
     }
   }
 
@@ -127,7 +158,12 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
 
       return MemberModel.fromJson(response);
     } catch (e) {
-      throw BackendException(tr('Katılımcı eklenirken bir hata oluştu: $e', 'Couldn\'t add the person: $e'));
+      throw BackendException(
+        tr(
+          'Katılımcı eklenirken bir hata oluştu: $e',
+          'Couldn\'t add the person: $e',
+        ),
+      );
     }
   }
 
@@ -147,7 +183,12 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
 
       return MemberModel.fromJson(response);
     } catch (e) {
-      throw BackendException(tr('IBAN güncellenirken bir hata oluştu: $e', 'Couldn\'t update the IBAN: $e'));
+      throw BackendException(
+        tr(
+          'IBAN güncellenirken bir hata oluştu: $e',
+          'Couldn\'t update the IBAN: $e',
+        ),
+      );
     }
   }
 
@@ -176,7 +217,10 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
       return MemberModel.fromJson(response);
     } catch (e) {
       throw BackendException(
-        tr('Ödeme bilgileri güncellenirken bir hata oluştu: $e', 'Couldn\'t update payment details: $e'),
+        tr(
+          'Ödeme bilgileri güncellenirken bir hata oluştu: $e',
+          'Couldn\'t update payment details: $e',
+        ),
       );
     }
   }
@@ -186,7 +230,15 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
     try {
       await client.rpc('claim_room_member', params: {'p_member_id': memberId});
     } catch (e) {
-      throw BackendException(tr('Üyelik doğrulanamadı: $e', 'Couldn\'t verify membership: $e'));
+      throw BackendException(
+        tr('Üyelik doğrulanamadı: $e', 'Couldn\'t verify membership: $e'),
+      );
     }
+  }
+
+  @override
+  Future<void> deleteRoom(String roomId) async {
+    // Yetki sunucuda denetlenir: yalnızca odayı kuran silebilir.
+    await client.rpc('delete_room', params: {'p_room_id': roomId});
   }
 }

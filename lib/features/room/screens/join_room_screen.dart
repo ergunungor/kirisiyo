@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../app/router.dart';
 import '../../../app/kirisiyo_palette.dart';
 import '../../../shared/widgets/palette_widgets.dart';
+import '../../../shared/widgets/privacy_link.dart';
 import '../../../core/constants/app_constants.dart';
 import '../providers/room_provider.dart';
 
@@ -106,6 +107,8 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
               style: paletteText(c.red, 14, FontWeight.w700),
             ),
           ],
+          const SizedBox(height: 20),
+          const PrivacyLink(),
         ],
       ),
     );

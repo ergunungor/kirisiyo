@@ -27,10 +27,31 @@ abstract final class AppConstants {
   static const double maxExpenseAmount = 1000000.0;
 
   /// Para birimi sembolü
-  static const String currencySymbol = '₺';
+  static const String defaultCurrency = 'TRY';
 
-  /// Para birimi kodu
-  static const String currencyCode = 'TRY';
+  /// Oda para birimleri: kod → (simge, Türkçe ad, İngilizce ad).
+  /// Veritabanındaki rooms_currency_check ile aynı liste.
+  static const Map<String, (String, String, String)> currencies = {
+    'TRY': ('₺', 'Türk lirası', 'Turkish lira'),
+    'EUR': ('€', 'Euro', 'Euro'),
+    'USD': ('\$', 'ABD doları', 'US dollar'),
+    'GBP': ('£', 'İngiliz sterlini', 'British pound'),
+    'RSD': ('RSD', 'Sırp dinarı', 'Serbian dinar'),
+    'BAM': ('KM', 'Bosna markı', 'Bosnian mark'),
+    'MKD': ('MKD', 'Makedon dinarı', 'Macedonian denar'),
+    'ALL': ('ALL', 'Arnavutluk leki', 'Albanian lek'),
+    'MDL': ('MDL', 'Moldova leyi', 'Moldovan leu'),
+    'GEL': ('₾', 'Gürcistan larisi', 'Georgian lari'),
+    'AZN': ('₼', 'Azerbaycan manatı', 'Azerbaijani manat'),
+    'CHF': ('CHF', 'İsviçre frangı', 'Swiss franc'),
+    'PLN': ('zł', 'Polonya zlotisi', 'Polish zloty'),
+    'CZK': ('Kč', 'Çek korunası', 'Czech koruna'),
+    'HUF': ('Ft', 'Macar forinti', 'Hungarian forint'),
+    'RON': ('RON', 'Romanya leyi', 'Romanian leu'),
+    'SEK': ('SEK', 'İsveç kronu', 'Swedish krona'),
+    'NOK': ('NOK', 'Norveç kronu', 'Norwegian krone'),
+    'DKK': ('DKK', 'Danimarka kronu', 'Danish krone'),
+  };
 
   // ── Paylaşım Ayarları ────────────────────────────────────────────────────
   /// Derin link base URL'i (Firebase Hosting üzerinde)

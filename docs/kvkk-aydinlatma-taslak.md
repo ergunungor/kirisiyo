@@ -1,5 +1,7 @@
 # Kırışıyo Kişisel Verilerin Korunması Aydınlatma Metni
 
+> ESKİ TASLAK. Güncel metin `website/privacy.html` ve `lib/features/settings/screens/privacy_screen.dart` içinde.
+
 > TASLAK. Yayınlamadan önce köşeli parantezleri doldurun ve bir hukukçuya kontrol ettirin. Bu kutuyu yayından önce silin.
 
 Son güncelleme: [tarih]

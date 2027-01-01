@@ -2,21 +2,36 @@ import '../services/app_settings.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_constants.dart';
 
+/// Para biriminin okunur adı.
+String currencyName(String code) {
+  final entry = AppConstants.currencies[code];
+  return entry == null ? code : tr(entry.$2, entry.$3);
+}
+
 /// Para formatlama yardımcıları.
 ///
 /// Tüm para birimi formatlamaları bu class üzerinden yapılır.
 abstract final class CurrencyFormatter {
   static String get _locale => tr('tr_TR', 'en_US');
 
+  /// Açık odanın para birimi; RoomProvider günceller.
+  static String code = AppConstants.defaultCurrency;
+
+  static String get symbol {
+    final s = AppConstants.currencies[code]?.$1 ?? code;
+    // Harfli simgeler sayıya yapışmasın (KM 12, CHF 12).
+    return RegExp(r'^[A-Za-zÀ-ž]+$').hasMatch(s) ? '$s\u00a0' : s;
+  }
+
   static NumberFormat get _format => NumberFormat.currency(
     locale: _locale,
-    symbol: AppConstants.currencySymbol,
+    symbol: symbol,
     decimalDigits: 2,
   );
 
   static NumberFormat get _compact => NumberFormat.compactCurrency(
     locale: _locale,
-    symbol: AppConstants.currencySymbol,
+    symbol: symbol,
   );
 
   /// Tam para formatı — ₺1.234,56

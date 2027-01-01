@@ -6,6 +6,7 @@ import 'package:kirisiyo/core/constants/app_constants.dart';
 import 'package:provider/provider.dart';
 import '../../../app/app_spacing.dart';
 import '../../../app/router.dart';
+import '../../../core/services/supabase_service.dart';
 import '../providers/room_provider.dart';
 import '../widgets/members_tab.dart';
 import '../../../shared/widgets/palette_widgets.dart';
@@ -41,6 +42,10 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
   final _fullNameController = TextEditingController();
   final _ibanController = TextEditingController();
   bool _ibanInitialized = false;
+  final _pages = PageController();
+
+  /// Sekmeye dokunulunca kayarak gidilen sayfa; aradakiler çubuğu oynatmasın.
+  int? _targetTab;
 
   @override
   void initState() {
@@ -82,6 +87,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
   void dispose() {
     _fullNameController.dispose();
     _ibanController.dispose();
+    _pages.dispose();
     super.dispose();
   }
 
@@ -145,10 +151,19 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                         description: provider.errorMessage ?? '',
                         onRetry: () => provider.loadRoomByCode(widget.roomCode),
                       )
-                      // Sekme değişince yeni içerik kısa bir geçişle gelir.
-                      : FadeIn(
-                        key: ValueKey(_selectedTab),
-                        child: _buildBody(context, provider),
+                      // Sekmeler arasında parmakla kaydırarak da geçilir.
+                      : PageView(
+                        controller: _pages,
+                        onPageChanged: (index) {
+                          if (_targetTab != null) return;
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          setState(() => _selectedTab = index);
+                        },
+                        children: [
+                          _buildExpensesTab(context),
+                          _buildBalancesTab(context),
+                          _buildRoomInfoTab(context, provider),
+                        ],
                       ),
             ),
           ),
@@ -158,13 +173,22 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     );
   }
 
-  Widget _buildBody(BuildContext context, RoomProvider provider) {
-    return switch (_selectedTab) {
-      0 => _buildExpensesTab(context),
-      1 => _buildBalancesTab(context),
-      2 => _buildRoomInfoTab(context, provider),
-      _ => const SizedBox.shrink(),
-    };
+  Future<void> _selectTab(int index) async {
+    if (index == _selectedTab) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _selectedTab = index);
+    if (!_pages.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pages.jumpToPage(index);
+      return;
+    }
+    _targetTab = index;
+    await _pages.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 300),
+      curve: Motion.easeOut,
+    );
+    if (_targetTab == index) _targetTab = null;
   }
 
   Widget _buildExpensesTab(BuildContext context) {
@@ -193,6 +217,11 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
       onShare: _shareInvite,
       onSave: () => _savePaymentInfo(context, provider),
       onLeave: () => _confirmLeaveRoom(context, provider),
+      onDelete:
+          room.createdBy != null &&
+                  room.createdBy == SupabaseService.client.auth.currentUser?.id
+              ? () => _confirmDeleteRoom(context, provider)
+              : null,
     );
   }
 
@@ -289,10 +318,68 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
     }
   }
 
+  Future<void> _confirmDeleteRoom(
+    BuildContext context,
+    RoomProvider provider,
+  ) async {
+    final c = KirisiyoPalette.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialog) => AlertDialog(
+            backgroundColor: c.card,
+            title: Text(
+              tr('Oda silinsin mi?', 'Delete this room?'),
+              style: TextStyle(color: c.text),
+            ),
+            content: Text(
+              tr(
+                'Oda, üyeler ve tüm harcamalar herkes için kalıcı olarak silinir. Geri alınamaz.',
+                'The room, its members and all expenses are permanently deleted for everyone. This cannot be undone.',
+              ),
+              style: TextStyle(color: c.textSecondary),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialog).pop(false),
+                child: Text(tr('Vazgeç', 'Cancel')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialog).pop(true),
+                child: Text(
+                  tr('Sil', 'Delete'),
+                  style: TextStyle(color: c.red),
+                ),
+              ),
+            ],
+          ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    try {
+      await provider.deleteRoom();
+      router.go(AppRoutes.home);
+    } catch (e) {
+      debugPrint('delete_room failed: $e');
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Oda silinemedi. Bağlantını kontrol edip tekrar dene.',
+              'Could not delete the room. Check your connection and try again.',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
   Widget _buildBottomNav() {
     return RoomNavBar(
       selectedIndex: _selectedTab,
-      onSelected: (index) => setState(() => _selectedTab = index),
+      onSelected: _selectTab,
       onAdd: () => context.push(AppRoutes.addExpensePath(widget.roomCode)),
     );
   }

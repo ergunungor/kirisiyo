@@ -11,6 +11,8 @@ class RoomModel extends Equatable {
     required this.name,
     required this.createdAt,
     this.members = const [],
+    this.createdBy,
+    this.currency = 'TRY',
   });
 
   final String id;
@@ -22,6 +24,12 @@ class RoomModel extends Equatable {
   final DateTime createdAt;
   final List<MemberModel> members;
 
+  /// Odayı kuran anonim hesap; eski kayıtlarda boş olabilir.
+  final String? createdBy;
+
+  /// ISO para birimi kodu; oda kurulurken seçilir, değişmez.
+  final String currency;
+
   // ── Serialization ─────────────────────────────────────────────────────────
 
   factory RoomModel.fromJson(Map<String, dynamic> json) {
@@ -29,6 +37,8 @@ class RoomModel extends Equatable {
       id: json['id'] as String,
       code: json['room_code'] as String,
       name: json['room_name'] as String,
+      createdBy: json['created_by'] as String?,
+      currency: json['currency'] as String? ?? 'TRY',
       createdAt: DateTime.parse(json['created_at'] as String),
       members:
           (json['room_members'] as List<dynamic>?)
@@ -43,6 +53,7 @@ class RoomModel extends Equatable {
       'id': id,
       'room_code': code,
       'room_name': name,
+      'currency': currency,
       'created_at': createdAt.toIso8601String(),
     };
   }
@@ -62,11 +73,13 @@ class RoomModel extends Equatable {
       name: name ?? this.name,
       createdAt: createdAt ?? this.createdAt,
       members: members ?? this.members,
+      createdBy: createdBy,
+      currency: currency,
     );
   }
 
   @override
-  List<Object?> get props => [id, code, name, createdAt, members];
+  List<Object?> get props => [id, code, name, createdAt, members, createdBy, currency];
 
   @override
   String toString() => 'RoomModel(code: $code, name: $name)';

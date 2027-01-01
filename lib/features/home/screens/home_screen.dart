@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../core/services/app_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -8,18 +10,57 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/services/recent_rooms.dart';
 import '../../../shared/widgets/palette_widgets.dart';
 import '../../../shared/widgets/illustrations.dart';
+import '../../../shared/widgets/glass/undo_toast.dart';
 
 /// Ana ekran: daha önce girilen odalar, "Oda oluştur" ve "Odaya gir".
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.errorMessage});
   final String? errorMessage;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  RecentRoom? _removed;
+  int _removedIndex = 0;
+  bool _toastVisible = false;
+  Timer? _toastTimer;
+
+  @override
+  void dispose() {
+    _toastTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Odayı yalnızca bu cihazın listesinden kaldırır; oda silinmez.
+  void _removeRoom(int index, RecentRoom room) {
+    RecentRooms.remove(room.code);
+    _toastTimer?.cancel();
+    _toastTimer = Timer(const Duration(seconds: 5), () {
+      setState(() => _toastVisible = false);
+    });
+    setState(() {
+      _removed = room;
+      _removedIndex = index;
+      _toastVisible = true;
+    });
+  }
+
+  void _undo() {
+    final room = _removed;
+    if (room == null) return;
+    _toastTimer?.cancel();
+    RecentRooms.insert(_removedIndex, room);
+    setState(() => _toastVisible = false);
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = KirisiyoPalette.of(context);
     final rooms = RecentRooms.all();
 
-    return PaletteScaffold(
+    final page = PaletteScaffold(
       showAppBar: false,
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
@@ -62,9 +103,12 @@ class HomeScreen extends StatelessWidget {
               ),
             ],
           ),
-          if (errorMessage != null) ...[
+          if (widget.errorMessage != null) ...[
             const SizedBox(height: 16),
-            Text(errorMessage!, style: paletteText(c.red, 14, FontWeight.w700)),
+            Text(
+              widget.errorMessage!,
+              style: paletteText(c.red, 14, FontWeight.w700),
+            ),
           ],
           if (rooms.isEmpty) ...[
             const SizedBox(height: 32),
@@ -72,8 +116,7 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 32),
             PaletteTitle(
               tr('Hesap kırışmaya geldi', 'Split it, settle it'),
-              subtitle:
-                  tr(
+              subtitle: tr(
                 'Arkadaşlarınla ortak harcamaları tek odada tut, '
                     'kimse hesap tutmasın.',
                 'Keep shared expenses with friends in one room, '
@@ -106,9 +149,55 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 32),
             PaletteTitle(tr('Odaların', 'Your rooms')),
             const SizedBox(height: 8),
-            for (final room in rooms) _RoomRow(room: room),
+            for (final (index, room) in rooms.indexed)
+              Dismissible(
+                key: ValueKey(room.code),
+                direction: DismissDirection.endToStart,
+                onDismissed: (_) => _removeRoom(index, room),
+                background: const _RemoveBackground(),
+                child: _RoomRow(room: room),
+              ),
           ],
         ],
+      ),
+    );
+
+    return Stack(
+      children: [
+        page,
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: MediaQuery.paddingOf(context).bottom + 12,
+          child: UndoToast(
+            visible: _toastVisible,
+            message: tr(
+              '${_removed?.name ?? ''} listeden kaldırıldı',
+              '${_removed?.name ?? ''} removed from your list',
+            ),
+            actionLabel: tr('Geri al', 'Undo'),
+            onUndo: _undo,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Satır sola kaydırılınca arkasında görünen "Kaldır" şeridi.
+class _RemoveBackground extends StatelessWidget {
+  const _RemoveBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KirisiyoPalette.of(context);
+    return Container(
+      color: c.red,
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Text(
+        tr('Kaldır', 'Remove'),
+        style: paletteText(Colors.white, 14, FontWeight.w800),
       ),
     );
   }
@@ -152,7 +241,10 @@ class _RoomRow extends StatelessWidget {
                     style: paletteText(c.text, 16, FontWeight.w700),
                   ),
                   Text(
-                    tr('${room.memberName} olarak · ${room.code}', 'as ${room.memberName} · ${room.code}'),
+                    tr(
+                      '${room.memberName} olarak · ${room.code}',
+                      'as ${room.memberName} · ${room.code}',
+                    ),
                     style: paletteText(c.textSecondary, 13),
                   ),
                 ],

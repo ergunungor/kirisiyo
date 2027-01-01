@@ -10,6 +10,7 @@ import '../../../core/services/app_settings.dart';
 import '../../../core/services/recent_rooms.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../shared/widgets/palette_widgets.dart';
+import '../../../shared/widgets/motion.dart';
 import '../../room/providers/room_provider.dart';
 
 /// Ayarlar: tema, dil ve gizlilik.
@@ -35,51 +36,11 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 28),
           Text(tr('Görünüm', 'Appearance'), style: label),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              for (final (mode, name) in [
-                (ThemeMode.system, tr('Otomatik', 'Auto')),
-                (ThemeMode.light, tr('Açık', 'Light')),
-                (ThemeMode.dark, tr('Koyu', 'Dark')),
-              ]) ...[
-                if (mode != ThemeMode.system) const SizedBox(width: 12),
-                Expanded(
-                  child: _ThemeTile(
-                    mode: mode,
-                    name: name,
-                    selected: settings.themeMode == mode,
-                    onTap: () => settings.setThemeMode(mode),
-                  ),
-                ),
-              ],
-            ],
-          ),
+          _ThemePicker(settings: settings),
           const SizedBox(height: 28),
           Text(tr('Dil', 'Language'), style: label),
           const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: ShapeDecoration(
-              color: c.muted,
-              shape: const StadiumBorder(),
-            ),
-            child: Row(
-              children: [
-                for (final (code, name) in [
-                  (null, tr('Otomatik', 'Auto')),
-                  ('tr', 'Türkçe'),
-                  ('en', 'English'),
-                ])
-                  Expanded(
-                    child: _Segment(
-                      name: name,
-                      selected: settings.chosenLanguage == code,
-                      onTap: () => settings.setLanguage(code),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          _LanguagePicker(settings: settings),
           const SizedBox(height: 28),
           _LinkCard(
             title: tr('Gizlilik', 'Privacy'),
@@ -98,27 +59,61 @@ class SettingsScreen extends StatelessWidget {
             ),
             onTap: () => _confirmDelete(context),
           ),
-          const SizedBox(height: 28),
-          Text(tr('Yapanlar', 'Made by'), style: label),
-          const SizedBox(height: 10),
-          for (final name in const [
-            'Ergün Üngör',
-            'Adem Orkun Akbulut',
-            'Çağrı Peköz',
-            'Emre Dertli',
-            'Yunus Emre Kirazlı',
-          ])
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(
-                name,
-                style: paletteText(c.text, 16, FontWeight.w700),
-              ),
+          const SizedBox(height: 12),
+          _LinkCard(
+            title: tr('Geliştiriciler', 'Developers'),
+            subtitle: tr(
+              'Uygulamayı geliştiren ekip',
+              'The team behind the app',
             ),
+            onTap: () => _showDevelopers(context),
+          ),
         ],
       ),
     );
   }
+}
+
+const _developers = [
+  'Ergün Üngör',
+  'Adem Orkun Akbulut',
+  'Çağrı Peköz',
+  'Emre Dertli',
+  'Yunus Emre Kirazlı',
+];
+
+void _showDevelopers(BuildContext context) {
+  final c = KirisiyoPalette.of(context);
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: c.card,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder:
+        (context) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  tr('Geliştiriciler', 'Developers'),
+                  style: paletteText(c.text, 24, FontWeight.w800, -.5),
+                ),
+                const SizedBox(height: 12),
+                for (final name in _developers)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      name,
+                      style: paletteText(c.text, 16, FontWeight.w700),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+  );
 }
 
 Future<void> _confirmDelete(BuildContext context) async {
@@ -187,6 +182,129 @@ Future<void> _confirmDelete(BuildContext context) async {
   }
 }
 
+/// Seçim işaretinin kayma süresi; "hareketi azalt" açıksa anında.
+Duration _slide(BuildContext context) =>
+    MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 280);
+
+/// Üç tema kutusu; yeşil çerçeve seçilene kayar.
+class _ThemePicker extends StatelessWidget {
+  const _ThemePicker({required this.settings});
+
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KirisiyoPalette.of(context);
+    final options = [
+      (ThemeMode.system, tr('Otomatik', 'Auto')),
+      (ThemeMode.light, tr('Açık', 'Light')),
+      (ThemeMode.dark, tr('Koyu', 'Dark')),
+    ];
+    final index = options.indexWhere((o) => o.$1 == settings.themeMode);
+    const gap = 12.0;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth - gap * 2) / 3;
+        return Stack(
+          children: [
+            Row(
+              children: [
+                for (final (mode, name) in options) ...[
+                  if (mode != ThemeMode.system) const SizedBox(width: gap),
+                  Expanded(
+                    child: _ThemeTile(
+                      mode: mode,
+                      name: name,
+                      selected: settings.themeMode == mode,
+                      onTap: () => settings.setThemeMode(mode),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            AnimatedPositioned(
+              duration: _slide(context),
+              curve: Motion.sheet,
+              left: index * (width + gap),
+              top: 0,
+              width: width,
+              height: 120,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: c.green, width: 2.5),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Üç dil seçeneği; dolu hap seçilene kayar.
+class _LanguagePicker extends StatelessWidget {
+  const _LanguagePicker({required this.settings});
+
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KirisiyoPalette.of(context);
+    final options = [
+      (null, tr('Otomatik', 'Auto')),
+      ('tr', 'Türkçe'),
+      ('en', 'English'),
+    ];
+    final index = options.indexWhere((o) => o.$1 == settings.chosenLanguage);
+
+    return Container(
+      height: 52,
+      padding: const EdgeInsets.all(4),
+      decoration: ShapeDecoration(color: c.muted, shape: const StadiumBorder()),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          AnimatedAlign(
+            duration: _slide(context),
+            curve: Motion.sheet,
+            alignment: Alignment(index - 1, 0),
+            child: FractionallySizedBox(
+              widthFactor: 1 / 3,
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: c.green,
+                  shape: const StadiumBorder(),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (code, name) in options)
+                Expanded(
+                  child: _Segment(
+                    name: name,
+                    selected: settings.chosenLanguage == code,
+                    onTap: () => settings.setLanguage(code),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Temanın küçük önizlemesi; "Otomatik" yarı açık yarı koyu görünür.
 class _ThemeTile extends StatelessWidget {
   const _ThemeTile({
@@ -219,10 +337,7 @@ class _ThemeTile extends StatelessWidget {
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: selected ? c.green : c.line,
-                  width: selected ? 2.5 : 1,
-                ),
+                border: Border.all(color: c.line),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(17),
@@ -322,22 +437,15 @@ class _Segment extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          height: 44,
-          alignment: Alignment.center,
-          decoration: ShapeDecoration(
-            color: selected ? c.green : Colors.transparent,
-            shape: const StadiumBorder(),
-          ),
-          child: Text(
-            name,
+        child: Center(
+          child: AnimatedDefaultTextStyle(
+            duration: _slide(context),
             style: paletteText(
               selected ? c.onGreen : c.text,
               14,
               FontWeight.w800,
             ),
+            child: Text(name),
           ),
         ),
       ),

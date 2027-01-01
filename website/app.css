@@ -21,7 +21,7 @@ h1 { font-size: 32px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1
 h2 { font-size: 19px; font-weight: 800; }
 h3 { font-size: 15px; font-weight: 800; margin-top: 8px; }
 a { color: inherit; text-decoration: none; }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 header, .tools, .title, .inline, .sheet-head, .brand { display: flex; align-items: center; gap: 10px; }
@@ -49,8 +49,8 @@ small { color: var(--dim); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { border: 0; border-radius: 99px; background: var(--muted); padding: 9px 15px; min-height: 40px; font-size: 14px; font-weight: 700; }
 .chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-input:not([type=checkbox]) { width: 100%; min-width: 0; border: 2px solid transparent; border-radius: 16px; background: var(--muted); padding: 12px 14px; font-size: 16px; }
-input:focus { border-color: var(--accent); outline: none; }
+input:not([type=checkbox]), select { width: 100%; min-width: 0; border: 2px solid transparent; border-radius: 16px; background: var(--muted); padding: 12px 14px; font-size: 16px; }
+input:focus, select:focus { border-color: var(--accent); outline: none; }
 /* iOS Safari tarih alanını kendi genişliğinde çizip taşırıyor; görünümü sıfırlayınca diğer alanlar gibi davranır. */
 input[type=date] { -webkit-appearance: none; appearance: none; display: block; max-width: 100%; min-height: 52px; }
 input[type=date]::-webkit-date-and-time-value { text-align: left; margin: 0; }
@@ -58,7 +58,7 @@ input.code { text-align: center; font-size: 26px; font-weight: 800; letter-spaci
 input.amount { text-align: center; font-size: 46px; font-weight: 800; background: none; }
 input.share { width: 110px; text-align: right; padding: 8px 10px; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--dim); }
-.field input { color: var(--text); }
+.field input, .field select { color: var(--text); }
 .inline input { flex: 1; }
 .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 0; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; }
 .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }

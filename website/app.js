@@ -4,8 +4,30 @@ import * as api from './api.js';
 let lang = localStorage.getItem('kirisiyo.lang') || (navigator.language.startsWith('tr') ? 'tr' : 'en');
 const tr = (turkish, english) => (lang === 'tr' ? turkish : english);
 const locale = () => tr('tr-TR', 'en-US');
+const currencies = {
+  TRY: ['₺', 'Türk lirası', 'Turkish lira'],
+  EUR: ['€', 'Euro', 'Euro'],
+  USD: ['$', 'ABD doları', 'US dollar'],
+  GBP: ['£', 'İngiliz sterlini', 'British pound'],
+  RSD: ['RSD', 'Sırp dinarı', 'Serbian dinar'],
+  BAM: ['KM', 'Bosna markı', 'Bosnian mark'],
+  MKD: ['MKD', 'Makedon dinarı', 'Macedonian denar'],
+  ALL: ['ALL', 'Arnavutluk leki', 'Albanian lek'],
+  MDL: ['MDL', 'Moldova leyi', 'Moldovan leu'],
+  GEL: ['₾', 'Gürcistan larisi', 'Georgian lari'],
+  AZN: ['₼', 'Azerbaycan manatı', 'Azerbaijani manat'],
+  CHF: ['CHF', 'İsviçre frangı', 'Swiss franc'],
+  PLN: ['zł', 'Polonya zlotisi', 'Polish zloty'],
+  CZK: ['Kč', 'Çek korunası', 'Czech koruna'],
+  HUF: ['Ft', 'Macar forinti', 'Hungarian forint'],
+  RON: ['RON', 'Romanya leyi', 'Romanian leu'],
+  SEK: ['SEK', 'İsveç kronu', 'Swedish krona'],
+  NOK: ['NOK', 'Norveç kronu', 'Norwegian krone'],
+  DKK: ['DKK', 'Danimarka kronu', 'Danish krone'],
+};
+const currency = () => current?.room?.currency || 'TRY';
 const money = (n) =>
-  new Intl.NumberFormat(locale(), { style: 'currency', currency: 'TRY', currencyDisplay: 'narrowSymbol' }).format(n);
+  new Intl.NumberFormat(locale(), { style: 'currency', currency: currency(), currencyDisplay: 'narrowSymbol' }).format(n);
 const day = (iso) =>
   new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long' }).format(new Date(iso.slice(0, 10) + 'T12:00'));
 
@@ -193,6 +215,7 @@ function createView() {
     draw();
   };
   person.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  const unit = h('select', null, Object.entries(currencies).map(([code, [, turkish, english]]) => h('option', { value: code }, `${tr(turkish, english)} (${code})`)));
   const create = submit(tr('Oda oluştur', 'Create room'));
   show(
     header(),
@@ -205,12 +228,13 @@ function createView() {
           if (!room.value.trim()) return toast(tr('Oda adı yaz.', 'Enter a room name.'));
           if (!names.length) return toast(tr('En az bir kişi ekle.', 'Add at least one person.'));
           busy(create, async () => {
-            const made = await api.createRoom(room.value.trim(), names);
+            const made = await api.createRoom(room.value.trim(), names, unit.value);
             go(`/room/${made.room_code}`);
           });
         },
       },
         h('label', { class: 'field' }, h('span', null, tr('Oda adı', 'Room name')), room),
+        h('label', { class: 'field' }, h('span', null, tr('Para birimi (sonradan değişmez)', 'Currency (can’t be changed)')), unit),
         h('div', { class: 'inline' }, person, button(tr('Ekle', 'Add'), add, 'soft')),
         list, create)),
     footer(),
@@ -455,7 +479,7 @@ function paymentSheet() {
 
 /** "1.234,56" ve "1234.56" biçimlerini okur. */
 function parseAmount(text) {
-  let s = text.replace(/[\s₺]/g, '');
+  let s = text.replace(/[\s₺$€£₾₼]/g, '');
   if (s.includes(',') && s.includes('.')) {
     const decimal = s.lastIndexOf(',') > s.lastIndexOf('.') ? ',' : '.';
     s = s.split(decimal === ',' ? '.' : ',').join('');
@@ -473,7 +497,7 @@ function expenseSheet() {
   let custom = false;
   let emoji = null;
 
-  const amount = h('input', { class: 'amount', inputmode: 'decimal', placeholder: '₺0', 'aria-label': tr('Tutar', 'Amount') });
+  const amount = h('input', { class: 'amount', inputmode: 'decimal', placeholder: `${currencies[currency()]?.[0] ?? currency()}0`, 'aria-label': tr('Tutar', 'Amount') });
   const title = h('input', { maxlength: '100', placeholder: tr('Örn: Akşam yemeği', 'e.g. Dinner') });
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const date = h('input', { type: 'date', value: today, max: today });
@@ -483,7 +507,7 @@ function expenseSheet() {
   const payers = h('div', { class: 'chips' });
   const mode = h('div', { class: 'chips' });
   const shares = h('div');
-  const inputs = new Map(members.map((m) => [m.id, h('input', { inputmode: 'decimal', class: 'share', placeholder: '₺0', 'aria-label': m.name })]));
+  const inputs = new Map(members.map((m) => [m.id, h('input', { inputmode: 'decimal', class: 'share', placeholder: `${currencies[currency()]?.[0] ?? currency()}0`, 'aria-label': m.name })]));
 
   /** Kuruşlar ilk kişilere dağıtılır; toplam her zaman tutara eşit. */
   const equalShares = () => {

@@ -127,6 +127,38 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                       ),
                     ),
                     confirmDismiss: (direction) async {
+                      // Sekmeler de kaydırılarak değişiyor; yanlışlıkla silinmesin.
+                      final sure = await showDialog<bool>(
+                        context: context,
+                        builder:
+                            (dialog) => AlertDialog(
+                              backgroundColor: c.card,
+                              title: Text(
+                                tr('Harcama silinsin mi?', 'Delete expense?'),
+                                style: TextStyle(color: c.text),
+                              ),
+                              content: Text(
+                                expense.title,
+                                style: TextStyle(color: c.textSecondary),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed:
+                                      () => Navigator.of(dialog).pop(false),
+                                  child: Text(tr('Vazgeç', 'Cancel')),
+                                ),
+                                TextButton(
+                                  onPressed:
+                                      () => Navigator.of(dialog).pop(true),
+                                  child: Text(
+                                    tr('Sil', 'Delete'),
+                                    style: TextStyle(color: c.red),
+                                  ),
+                                ),
+                              ],
+                            ),
+                      );
+                      if (sure != true || !context.mounted) return false;
                       try {
                         await context.read<ExpenseProvider>().deleteExpense(
                           expense.id,

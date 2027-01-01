@@ -6,7 +6,9 @@ import 'package:provider/provider.dart';
 import '../../../app/router.dart';
 import '../../../app/kirisiyo_palette.dart';
 import '../../../shared/widgets/palette_widgets.dart';
+import '../../../shared/widgets/privacy_link.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/formatters.dart';
 import '../providers/room_provider.dart';
 
 /// Oda oluşturma ekranı.
@@ -29,6 +31,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   final _roomNameController = TextEditingController();
   final _memberNameController = TextEditingController();
   final _memberNameFocusNode = FocusNode();
+  String _currency = AppConstants.defaultCurrency;
 
   @override
   void initState() {
@@ -81,6 +84,42 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                       value == null || value.trim().isEmpty
                           ? tr('Oda adı boş bırakılamaz.', 'Enter a room name.')
                           : null,
+            ),
+            const SizedBox(height: 24),
+            Text(
+              tr('Para birimi', 'Currency'),
+              style: paletteText(c.text, 20, FontWeight.w800, -.3),
+            ),
+            const SizedBox(height: 12),
+            Material(
+              color: c.muted,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: _pickCurrency,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${currencyName(_currency)} ($_currency)',
+                          style: paletteText(c.text, 16, FontWeight.w700),
+                        ),
+                      ),
+                      Icon(Icons.expand_more_rounded, color: c.textSecondary),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              tr(
+                'Oda kurulunca değiştirilemez.',
+                'Can\'t be changed later.',
+              ),
+              style: paletteText(c.textSecondary, 13),
             ),
             const SizedBox(height: 28),
             Text(
@@ -147,6 +186,8 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                   ],
                 ),
               ),
+            const SizedBox(height: 20),
+            const PrivacyLink(),
           ],
         ),
       ),
@@ -200,6 +241,48 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
     );
   }
 
+  Future<void> _pickCurrency() async {
+    FocusScope.of(context).unfocus();
+    final c = KirisiyoPalette.of(context);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: c.card,
+      builder:
+          (sheet) => DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: .7,
+            maxChildSize: .95,
+            builder:
+                (_, controller) => ListView(
+                  controller: controller,
+                  children: [
+                    for (final code in AppConstants.currencies.keys)
+                      ListTile(
+                        selected: code == _currency,
+                        title: Text(
+                          currencyName(code),
+                          style: paletteText(c.text, 16, FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          code,
+                          style: paletteText(c.textSecondary, 13),
+                        ),
+                        trailing:
+                            code == _currency
+                                ? Icon(Icons.check_rounded, color: c.text)
+                                : null,
+                        onTap: () => Navigator.pop(sheet, code),
+                      ),
+                  ],
+                ),
+          ),
+    );
+    if (picked != null && mounted) setState(() => _currency = picked);
+  }
+
   void _addMember(BuildContext context, RoomProvider provider) {
     final name = _memberNameController.text.trim();
     if (name.isEmpty) return;
@@ -237,6 +320,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
     await provider.createRoom(
       name: _roomNameController.text.trim(),
       memberNames: provider.pendingMemberNames,
+      currency: _currency,
     );
 
     if (provider.hasError && context.mounted) {

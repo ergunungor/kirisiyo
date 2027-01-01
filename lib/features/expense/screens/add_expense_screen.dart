@@ -160,7 +160,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                             )
                             : null,
                 decoration: InputDecoration(
-                  hintText: '₺0',
+                  hintText: '${CurrencyFormatter.symbol}0',
                   hintStyle: paletteText(
                     c.textSecondary,
                     52,
@@ -177,7 +177,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 ),
               ),
               Text(
-                tr('Türk lirası', 'Turkish lira'),
+                currencyName(CurrencyFormatter.code),
                 textAlign: TextAlign.center,
                 style: paletteText(c.textSecondary, 13),
               ),
@@ -543,7 +543,7 @@ class _SplitRow extends StatelessWidget {
                   cursorColor: c.green,
                   style: paletteText(c.text, 16, FontWeight.w700),
                   decoration: InputDecoration(
-                    hintText: '₺0',
+                    hintText: '${CurrencyFormatter.symbol}0',
                     hintStyle: paletteText(c.textSecondary, 16),
                     isDense: true,
                     filled: true,
