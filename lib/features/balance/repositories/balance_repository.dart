@@ -1,4 +1,4 @@
-import '../../room/models/room_model.dart';
+import '../../../core/services/app_settings.dart';
 import '../../../core/services/base_repository.dart';
 import '../models/balance_model.dart';
 
@@ -29,145 +29,65 @@ abstract interface class IBalanceRepository {
 
 /// Bakiye repository implementasyonu.
 ///
-/// Net bakiyeleri Supabase'deki [v_member_paid] ve [v_member_share]
-/// view'larından okur, kayıtlı [settlements] ödemelerini bu net
-/// bakiyeye uygular, ödeme tavsiyelerini ise "Simplify Debts"
-/// algoritmasıyla üretir.
+/// Net bakiyeler ve "kim kime ne gönderecek" listesi veritabanındaki
+/// `room_balances` fonksiyonunda hesaplanır (bkz. database/migrations),
+/// böylece bütün istemciler aynı sonucu okur.
 base class BalanceRepository extends BaseRepository
     implements IBalanceRepository {
   const BalanceRepository();
 
-  static const _membersTable = 'room_members';
-  static const _paidView = 'v_member_paid';
-  static const _shareView = 'v_member_share';
   static const _settlementsTable = 'settlements';
 
-  /// Odanın üyelerini ve her üyenin net bakiyesini
-  /// (ödediği toplam - payına düşen toplam, kayıtlı ödemeler uygulanmış)
-  /// hesaplar.
-  Future<(List<MemberModel>, Map<String, double>)> _loadNetBalances(
-    String roomId,
-  ) async {
+  Future<Map<String, dynamic>> _loadRoomBalances(String roomId) async {
     try {
-      final membersResponse = await client
-          .from(_membersTable)
-          .select()
-          .eq('room_id', roomId);
-
-      final members =
-          (membersResponse as List)
-              .map((m) => MemberModel.fromJson(m as Map<String, dynamic>))
-              .toList();
-
-      final paidResponse = await client
-          .from(_paidView)
-          .select()
-          .eq('room_id', roomId);
-      final paidMap = <String, double>{
-        for (final row in (paidResponse as List))
-          row['member_id'] as String: (row['total_paid'] as num).toDouble(),
-      };
-
-      final shareResponse = await client
-          .from(_shareView)
-          .select()
-          .eq('room_id', roomId);
-      final shareMap = <String, double>{
-        for (final row in (shareResponse as List))
-          row['member_id'] as String: (row['total_share'] as num).toDouble(),
-      };
-
-      final netBalances = <String, double>{
-        for (final member in members)
-          member.id: (paidMap[member.id] ?? 0) - (shareMap[member.id] ?? 0),
-      };
-
-      // Kayıtlı ödemeleri uygula: ödeyen kişinin bakiyesi 0'a yaklaşır,
-      // ödemeyi alan kişinin alacağı o kadar azalır.
-      final settlementsResponse = await client
-          .from(_settlementsTable)
-          .select()
-          .eq('room_id', roomId);
-
-      for (final row in (settlementsResponse as List)) {
-        final from = row['from_member_id'] as String;
-        final to = row['to_member_id'] as String;
-        final amount = (row['amount'] as num).toDouble();
-        netBalances[from] = (netBalances[from] ?? 0) + amount;
-        netBalances[to] = (netBalances[to] ?? 0) - amount;
-      }
-
-      return (members, netBalances);
-    } on RepositoryException {
-      rethrow;
+      final response = await client.rpc(
+        'room_balances',
+        params: {'p_room_id': roomId},
+      );
+      return response as Map<String, dynamic>;
     } catch (e) {
-      throw BackendException('Bakiye verileri okunamadı: $e');
+      throw BackendException(tr('Bakiye verileri okunamadı: $e', 'Couldn\'t read balances: $e'));
     }
   }
 
-  /// "Simplify Debts" (borç sadeleştirme) algoritması.
-  ///
-  /// Greedy yaklaşım: en büyük alacaklıyla en büyük borçluyu eşleştir,
-  /// bu minimum transfer sayısına yakın bir sonuç verir.
-  List<SettlementModel> _simplifyDebts(
-    List<MemberModel> members,
-    Map<String, double> netBalances,
-  ) {
-    const epsilon = 0.01;
-
-    final creditors = <MapEntry<MemberModel, double>>[];
-    final debtors = <MapEntry<MemberModel, double>>[];
-
-    for (final member in members) {
-      final net = netBalances[member.id] ?? 0;
-      if (net > epsilon) {
-        creditors.add(MapEntry(member, net));
-      } else if (net < -epsilon) {
-        debtors.add(MapEntry(member, -net));
-      }
-    }
-
-    creditors.sort((a, b) => b.value.compareTo(a.value));
-    debtors.sort((a, b) => b.value.compareTo(a.value));
-
-    final settlements = <SettlementModel>[];
-    var i = 0, j = 0;
-
-    while (i < debtors.length && j < creditors.length) {
-      final debtor = debtors[i];
-      final creditor = creditors[j];
-      final amount =
-          debtor.value < creditor.value ? debtor.value : creditor.value;
-
-      if (amount > epsilon) {
-        settlements.add(
-          SettlementModel(
-            fromMemberId: debtor.key.id,
-            fromMemberName: debtor.key.name,
-            toMemberId: creditor.key.id,
-            toMemberName: creditor.key.name,
-            amount: double.parse(amount.toStringAsFixed(2)),
+  List<SettlementModel> _parseTransfers(Map<String, dynamic> data) {
+    return (data['transfers'] as List)
+        .map(
+          (t) => SettlementModel(
+            fromMemberId: t['from_member_id'] as String,
+            fromMemberName: t['from_name'] as String,
+            toMemberId: t['to_member_id'] as String,
+            toMemberName: t['to_name'] as String,
+            amount: (t['amount'] as num).toDouble(),
           ),
-        );
-      }
+        )
+        .toList();
+  }
 
-      debtors[i] = MapEntry(debtor.key, debtor.value - amount);
-      creditors[j] = MapEntry(creditor.key, creditor.value - amount);
-
-      if (debtors[i].value <= epsilon) i++;
-      if (creditors[j].value <= epsilon) j++;
+  /// Kişi başı toplam harcama payı (v_member_share görünümü).
+  Future<Map<String, double>> _loadShares(String roomId) async {
+    try {
+      final rows = await client
+          .from('v_member_share')
+          .select('member_id, total_share')
+          .eq('room_id', roomId);
+      return {
+        for (final row in rows as List)
+          row['member_id'] as String: (row['total_share'] as num).toDouble(),
+      };
+    } catch (e) {
+      throw BackendException(
+        tr('Harcama toplamları okunamadı: $e', 'Couldn\'t read totals: $e'),
+      );
     }
-
-    return settlements;
   }
 
   @override
   Future<List<BalanceModel>> calculateBalances(String roomId) async {
-    final (members, netBalances) = await _loadNetBalances(roomId);
-    final settlements = _simplifyDebts(members, netBalances);
-
+    final data = await _loadRoomBalances(roomId);
+    final shares = await _loadShares(roomId);
     final debtRecords =
-        settlements
+        _parseTransfers(data)
             .map(
               (s) => DebtRecord(
                 fromMemberId: s.fromMemberId,
@@ -179,21 +99,22 @@ base class BalanceRepository extends BaseRepository
             )
             .toList();
 
-    return members.map((member) {
+    return (data['balances'] as List).map((row) {
+      final id = row['member_id'] as String;
       return BalanceModel(
-        memberId: member.id,
-        memberName: member.name,
-        netBalance: netBalances[member.id] ?? 0,
-        owes: debtRecords.where((d) => d.fromMemberId == member.id).toList(),
-        isOwed: debtRecords.where((d) => d.toMemberId == member.id).toList(),
+        memberId: id,
+        memberName: row['name'] as String,
+        netBalance: (row['net'] as num).toDouble(),
+        owes: debtRecords.where((d) => d.fromMemberId == id).toList(),
+        isOwed: debtRecords.where((d) => d.toMemberId == id).toList(),
+        totalSpent: shares[id] ?? 0,
       );
     }).toList();
   }
 
   @override
   Future<List<SettlementModel>> calculateSettlements(String roomId) async {
-    final (members, netBalances) = await _loadNetBalances(roomId);
-    return _simplifyDebts(members, netBalances);
+    return _parseTransfers(await _loadRoomBalances(roomId));
   }
 
   @override
@@ -204,7 +125,7 @@ base class BalanceRepository extends BaseRepository
     final balances = await calculateBalances(roomId);
     return balances.firstWhere(
       (b) => b.memberId == memberId,
-      orElse: () => throw const NotFoundException('Üye bakiyesi bulunamadı.'),
+      orElse: () => throw NotFoundException(tr('Üye bakiyesi bulunamadı.', 'Member balance not found.')),
     );
   }
 
@@ -225,7 +146,7 @@ base class BalanceRepository extends BaseRepository
     } on RepositoryException {
       rethrow;
     } catch (e) {
-      throw BackendException('Ödeme kaydedilirken bir hata oluştu: $e');
+      throw BackendException(tr('Ödeme kaydedilirken bir hata oluştu: $e', 'Couldn\'t record the payment: $e'));
     }
   }
 }

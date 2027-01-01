@@ -1,3 +1,6 @@
+import '../../../core/services/app_settings.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../core/services/base_repository.dart';
 import '../../../core/utils/room_code_generator.dart';
 import '../models/room_model.dart';
@@ -7,6 +10,7 @@ abstract interface class IRoomRepository {
   Future<RoomModel> createRoom({
     required String name,
     required List<String> memberNames,
+    String currency,
   });
 
   Future<RoomModel> getRoomByCode(String code);
@@ -26,9 +30,9 @@ abstract interface class IRoomRepository {
     String? iban,
   });
 
-  Future<bool> roomExists(String code);
-
   Future<void> claimMember(String memberId);
+
+  Future<void> deleteRoom(String roomId);
 }
 
 /// Oda repository implementasyonu.
@@ -42,65 +46,69 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
   Future<RoomModel> createRoom({
     required String name,
     required List<String> memberNames,
+    String currency = 'TRY',
   }) async {
-    try {
-      final code = await _generateUniqueCode();
-
-      final roomResponse =
-          await client
-              .from(_roomsTable)
-              .insert({'room_code': code, 'room_name': name})
-              .select()
-              .single();
-
-      final room = RoomModel.fromJson(roomResponse);
-
-      final memberRows =
-          memberNames
-              .map(
-                (memberName) => {
-                  'room_id': room.id,
-                  'name': memberName,
-                  'auth_user_id': null,
-                },
-              )
-              .toList();
-
-      final membersResponse =
-          await client.from(_membersTable).insert(memberRows).select();
-
-      final members =
-          (membersResponse as List)
-              .map((m) => MemberModel.fromJson(m as Map<String, dynamic>))
-              .toList();
-
-      return room.copyWith(members: members);
-    } on RepositoryException {
-      rethrow;
-    } catch (e) {
-      throw BackendException('Oda oluşturulurken bir hata oluştu: $e');
+    // Odalar yalnızca sunucudaki create_room() ile açılır (RLS).
+    for (var attempt = 0; attempt < 5; attempt++) {
+      try {
+        final response = await client.rpc(
+          'create_room',
+          params: {
+            'p_code': RoomCodeGenerator.generate(),
+            'p_name': name,
+            'p_member_names': memberNames,
+            // TL'de gönderilmez: SQL güncellenmemiş sunucuda da çalışır.
+            if (currency != 'TRY') 'p_currency': currency,
+          },
+        );
+        return RoomModel.fromJson(response as Map<String, dynamic>);
+      } on PostgrestException catch (e) {
+        if (e.code == '23505') continue; // Kod kullanımda, yenisini dene
+        throw BackendException(
+          tr(
+            'Oda oluşturulurken bir hata oluştu: $e',
+            'Couldn\'t create the room: $e',
+          ),
+        );
+      } catch (e) {
+        throw BackendException(
+          tr(
+            'Oda oluşturulurken bir hata oluştu: $e',
+            'Couldn\'t create the room: $e',
+          ),
+        );
+      }
     }
+    throw BackendException(
+      tr(
+        'Benzersiz oda kodu üretilemedi, lütfen tekrar deneyin.',
+        'Couldn\'t generate a room code, please try again.',
+      ),
+    );
   }
 
   @override
   Future<RoomModel> getRoomByCode(String code) async {
     try {
-      final response =
-          await client
-              .from(_roomsTable)
-              .select('*, room_members(*)')
-              .eq('room_code', code)
-              .maybeSingle();
+      // join_room() kodu doğrular ve kullanıcıya bu odanın erişimini verir.
+      final response = await client.rpc('join_room', params: {'p_code': code});
 
       if (response == null) {
-        throw const NotFoundException('Bu kod ile bir oda bulunamadı.');
+        throw NotFoundException(
+          tr('Bu kod ile bir oda bulunamadı.', 'No room found with this code.'),
+        );
       }
 
-      return RoomModel.fromJson(response);
+      return RoomModel.fromJson(response as Map<String, dynamic>);
     } on RepositoryException {
       rethrow;
     } catch (e) {
-      throw BackendException('Oda getirilirken bir hata oluştu: $e');
+      throw BackendException(
+        tr(
+          'Oda getirilirken bir hata oluştu: $e',
+          'Couldn\'t load the room: $e',
+        ),
+      );
     }
   }
 
@@ -115,14 +123,19 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
               .maybeSingle();
 
       if (response == null) {
-        throw const NotFoundException('Oda bulunamadı.');
+        throw NotFoundException(tr('Oda bulunamadı.', 'Room not found.'));
       }
 
       return RoomModel.fromJson(response);
     } on RepositoryException {
       rethrow;
     } catch (e) {
-      throw BackendException('Oda getirilirken bir hata oluştu: $e');
+      throw BackendException(
+        tr(
+          'Oda getirilirken bir hata oluştu: $e',
+          'Couldn\'t load the room: $e',
+        ),
+      );
     }
   }
 
@@ -145,7 +158,12 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
 
       return MemberModel.fromJson(response);
     } catch (e) {
-      throw BackendException('Katılımcı eklenirken bir hata oluştu: $e');
+      throw BackendException(
+        tr(
+          'Katılımcı eklenirken bir hata oluştu: $e',
+          'Couldn\'t add the person: $e',
+        ),
+      );
     }
   }
 
@@ -165,7 +183,12 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
 
       return MemberModel.fromJson(response);
     } catch (e) {
-      throw BackendException('IBAN güncellenirken bir hata oluştu: $e');
+      throw BackendException(
+        tr(
+          'IBAN güncellenirken bir hata oluştu: $e',
+          'Couldn\'t update the IBAN: $e',
+        ),
+      );
     }
   }
 
@@ -177,8 +200,11 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
   }) async {
     try {
       final updateData = <String, dynamic>{};
-      if (fullName != null) updateData['full_name'] = fullName;
-      if (iban != null) updateData['iban'] = iban;
+      // Boş metin alanı siler; null ise dokunulmaz.
+      if (fullName != null) {
+        updateData['full_name'] = fullName.isEmpty ? null : fullName;
+      }
+      if (iban != null) updateData['iban'] = iban.isEmpty ? null : iban;
 
       final response =
           await client
@@ -191,21 +217,11 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
       return MemberModel.fromJson(response);
     } catch (e) {
       throw BackendException(
-        'Ödeme bilgileri güncellenirken bir hata oluştu: $e',
+        tr(
+          'Ödeme bilgileri güncellenirken bir hata oluştu: $e',
+          'Couldn\'t update payment details: $e',
+        ),
       );
-    }
-  }
-
-  @override
-  Future<bool> roomExists(String code) async {
-    try {
-      final response = await client
-          .from(_roomsTable)
-          .select('id')
-          .eq('room_code', code);
-      return (response as List).isNotEmpty;
-    } catch (e) {
-      throw BackendException('Oda kontrol edilirken bir hata oluştu: $e');
     }
   }
 
@@ -214,18 +230,15 @@ base class RoomRepository extends BaseRepository implements IRoomRepository {
     try {
       await client.rpc('claim_room_member', params: {'p_member_id': memberId});
     } catch (e) {
-      throw BackendException('Üyelik doğrulanamadı: $e');
+      throw BackendException(
+        tr('Üyelik doğrulanamadı: $e', 'Couldn\'t verify membership: $e'),
+      );
     }
   }
 
-  Future<String> _generateUniqueCode() async {
-    for (var attempt = 0; attempt < 5; attempt++) {
-      final code = RoomCodeGenerator.generate();
-      final exists = await roomExists(code);
-      if (!exists) return code;
-    }
-    throw const BackendException(
-      'Benzersiz oda kodu üretilemedi, lütfen tekrar deneyin.',
-    );
+  @override
+  Future<void> deleteRoom(String roomId) async {
+    // Yetki sunucuda denetlenir: yalnızca odayı kuran silebilir.
+    await client.rpc('delete_room', params: {'p_room_id': roomId});
   }
 }

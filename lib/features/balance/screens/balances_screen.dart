@@ -1,14 +1,14 @@
+import '../../../core/services/app_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../../app/app_colors.dart';
+import '../../../app/kirisiyo_palette.dart';
 import '../../../app/app_spacing.dart';
-import '../../../app/app_text_styles.dart';
-import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/loading_widget.dart';
-import '../../../core/widgets/state_widgets.dart';
+import '../../../shared/widgets/palette_widgets.dart';
+import '../../../shared/widgets/motion.dart';
+import '../../../core/utils/share_invite.dart';
+import '../../../shared/widgets/illustrations.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../shared/widgets/shared_widgets.dart';
 import '../../room/providers/room_provider.dart';
 import '../models/balance_model.dart';
 import '../providers/balance_provider.dart';
@@ -104,39 +104,66 @@ class _BalancesScreenState extends State<BalancesScreen> {
     }
   }
 
-  Future<void> _confirmMarkPaid(BuildContext context) async {
+  Future<void> _openPaymentSheet(BuildContext context) async {
     final roomProvider = context.read<RoomProvider>();
     final balanceProvider = context.read<BalanceProvider>();
     final roomId = roomProvider.currentRoom?.id;
     final memberId = roomProvider.currentMember?.id;
-    if (roomId == null || memberId == null) return;
+    final debts = balanceProvider.myBalance?.owes ?? const <DebtRecord>[];
+    if (roomId == null || memberId == null || debts.isEmpty) return;
 
-    final confirmed = await showDialog<bool>(
+    final members = {
+      for (final m in roomProvider.currentRoom?.members ?? const []) m.id: m,
+    };
+    final c = KirisiyoPalette.of(context);
+
+    final paid = await showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: c.card,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       builder:
-          (dialogContext) => AlertDialog(
-            backgroundColor: AppColors.surface,
-            title: const Text('Ödendi Olarak İşaretle'),
-            content: const Text(
-              'Borcunu ödediğini onaylıyor musun? Bu işlem bakiyeni sıfırlar.',
+          (sheetContext) => SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final debt in debts)
+                    _PaymentDetails(
+                      palette: c,
+                      debt: debt,
+                      iban: members[debt.toMemberId]?.iban,
+                      fullName: members[debt.toMemberId]?.fullName,
+                    ),
+                  const SizedBox(height: 8),
+                  _PillButton(
+                    palette: c,
+                    label: tr('Ödedim', 'I\'ve paid'),
+                    onPressed: () => Navigator.of(sheetContext).pop(true),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    tr(
+                      'Dokununca borcun ödendi sayılır ve bakiyen sıfırlanır.',
+                      'This marks your debt as paid and resets your balance.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: paletteText(c.textSecondary, 13),
+                  ),
+                ],
+              ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Vazgeç'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text(
-                  'Ödendi',
-                  style: TextStyle(color: AppColors.creditGreen),
-                ),
-              ),
-            ],
           ),
     );
 
-    if (confirmed == true) {
+    if (paid == true) {
       await balanceProvider.settleAllMyDebts(
         roomId: roomId,
         memberId: memberId,
@@ -144,84 +171,84 @@ class _BalancesScreenState extends State<BalancesScreen> {
     }
   }
 
+  @override
   Widget build(BuildContext context) {
+    final c = KirisiyoPalette.of(context);
     final content = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
         child: Consumer2<BalanceProvider, RoomProvider>(
           builder: (context, provider, roomProvider, _) {
             if (provider.isLoading) {
-              return const LoadingWidget(message: 'Bakiyeler hesaplanıyor...');
+              return const PaletteLoading();
             }
 
             if (provider.hasError) {
-              return ErrorStateWidget(
-                message: provider.errorMessage ?? 'Bakiyeler yüklenemedi.',
+              return PaletteMessage(
+                title: tr('Bakiyeler yüklenemedi', 'Couldn\'t load balances'),
+                description: provider.errorMessage ?? '',
                 onRetry: () => _loadBalances(context),
               );
             }
 
-            if (provider.balances.isEmpty) {
-              return const EmptyStateWidget(
-                title: 'Bakiye Yok',
-                description:
-                    'Harcama eklendikten sonra bakiyeler burada görünecek.',
-                icon: Icons.account_balance_wallet_rounded,
-              );
-            }
+            final me = provider.myBalance;
+            final myId = roomProvider.currentMember?.id;
+            // Önce ben, sonra alacaklılar, en son en çok borçlu olan.
+            final others = [...provider.balances]
+              ..sort((a, b) => b.netBalance.compareTo(a.netBalance));
 
-            final myDebts = provider.myBalance?.owes ?? const [];
-            final membersMap = {
-              for (final m in roomProvider.currentRoom?.members ?? const [])
-                m.id: m,
-            };
-
-            return ListView(
-              padding: AppSpacing.paddingPage,
-              children: [
-                // ── Ödeme Talimatı Kartları ──────────────────────────────
-                for (final debt in myDebts) ...[
-                  _PaymentInstructionCard(
-                    debt: debt,
-                    creditorIban: membersMap[debt.toMemberId]?.iban,
-                    creditorRoomName: membersMap[debt.toMemberId]?.name,
-                    creditorFullName: membersMap[debt.toMemberId]?.fullName,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-
-                // ── Kişisel Bakiye Kartı ──────────────────────────────
-                if (provider.myBalance != null) ...[
-                  _MyBalanceCard(
-                    balance: provider.myBalance!,
-                    onMarkPaid: () => _confirmMarkPaid(context),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                ],
-
-                // ── Tüm Bakiyeler ─────────────────────────────────────
-                Text('Tüm Bakiyeler', style: AppTextStyles.headlineSmall),
-                const SizedBox(height: AppSpacing.md),
-                ...provider.balances.map(
-                  (b) => Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: _BalanceListTile(balance: b),
-                  ),
+            return FadeIn(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  8,
+                  20,
+                  MediaQuery.paddingOf(context).bottom + 16,
                 ),
-
-                // ── Ödeme Tavsiyeleri ─────────────────────────────────
-                if (provider.settlements.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xl),
-                  Text('Ödeme Tavsiyeleri', style: AppTextStyles.headlineSmall),
-                  const SizedBox(height: AppSpacing.md),
-                  ...provider.settlements.map(
-                    (s) => Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: _SettlementCard(settlement: s),
-                    ),
+                children: [
+                  Text(
+                    tr('Bakiye', 'Balance'),
+                    style: paletteText(c.text, 34, FontWeight.w800, -1),
                   ),
+                  const SizedBox(height: 16),
+                  if (me != null) ...[
+                    _StatusCard(
+                      palette: c,
+                      balance: me,
+                      onPay: () => _openPaymentSheet(context),
+                    ),
+                    const SizedBox(height: 28),
+                  ],
+                  Text(
+                    tr('Herkes', 'Everyone'),
+                    style: paletteText(c.text, 20, FontWeight.w800, -.3),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final b in others)
+                    _PersonRow(
+                      palette: c,
+                      balance: b,
+                      isMe: b.memberId == myId,
+                      // Yalnızca bana borcu olanlar dürtülebilir.
+                      owesMe:
+                          me?.isOwed
+                              .where((d) => d.fromMemberId == b.memberId)
+                              .firstOrNull
+                              ?.amount,
+                      onNudge: (context, amount) {
+                        final room = roomProvider.currentRoom;
+                        if (room == null) return;
+                        shareNudge(
+                          context,
+                          roomCode: room.code,
+                          roomName: room.name,
+                          name: b.memberName,
+                          amount: CurrencyFormatter.format(amount),
+                        );
+                      },
+                    ),
                 ],
-              ],
+              ),
             );
           },
         ),
@@ -231,101 +258,216 @@ class _BalancesScreenState extends State<BalancesScreen> {
     if (widget.embedded) return content;
 
     return Scaffold(
-      backgroundColor: AppColors.backgroundDark,
-      appBar: AppBar(title: const Text('Bakiyeler')),
+      backgroundColor: c.canvas,
+      appBar: AppBar(backgroundColor: c.canvas, foregroundColor: c.text),
       body: content,
     );
   }
 }
 
-/// Borçlu olunan kişiye ödeme yapmak için gösterilen kart.
-class _PaymentInstructionCard extends StatelessWidget {
-  const _PaymentInstructionCard({
-    required this.debt,
-    required this.creditorIban,
-    this.creditorRoomName,
-    this.creditorFullName,
+/// "Benim durumum" kartı.
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({
+    required this.palette,
+    required this.balance,
+    required this.onPay,
   });
 
-  final DebtRecord debt;
-  final String? creditorIban;
-  final String? creditorRoomName;
-  final String? creditorFullName;
+  final KirisiyoPalette palette;
+  final BalanceModel balance;
+  final VoidCallback onPay;
 
   @override
   Widget build(BuildContext context) {
-    final hasIban = creditorIban != null && creditorIban!.trim().isNotEmpty;
+    final c = palette;
+    final debt = balance.isInDebt;
+    final credit = balance.isInCredit;
+    final label =
+        debt
+            ? tr('Borcun', 'You owe')
+            : credit
+            ? tr('Alacağın', 'You\'re owed')
+            : tr('Hesabın kapalı', 'All settled');
+    final people = debt ? balance.owes : balance.isOwed;
+    final who =
+        people.isEmpty
+            ? tr(
+              'Kimseye borcun yok, kimsenin sana borcu yok.',
+              'You owe no one, and no one owes you.',
+            )
+            : people.length == 1
+            ? (debt
+                ? tr(
+                  '${people.first.toMemberName} kişisine ödeyeceksin',
+                  'You pay ${people.first.toMemberName}',
+                )
+                : tr(
+                  '${people.first.fromMemberName} sana ödeyecek',
+                  '${people.first.fromMemberName} pays you',
+                ))
+            : (debt
+                ? tr(
+                  '${people.length} kişiye ödeyeceksin',
+                  'You pay ${people.length} people',
+                )
+                : tr(
+                  '${people.length} kişi sana ödeyecek',
+                  '${people.length} people pay you',
+                ));
 
-    // 1. Üyeler sayfasında girdiğimiz ODA İSMİ (Öncelikli olarak room_members.name)
-    final memberName =
-        (creditorRoomName != null && creditorRoomName!.trim().isNotEmpty)
-            ? creditorRoomName!
-            : debt.toMemberName;
-
-    // 2. Banka Transferi İçin Resmi Ad Soyad (Varsa full_name, yoksa oda ismi)
-    final bankAccountHolder =
-        (creditorFullName != null && creditorFullName!.trim().isNotEmpty)
-            ? creditorFullName!
-            : memberName;
-
-    return AppCard(
-      gradient: AppColors.premiumGradient,
-      borderColor: AppColors.premiumAccent.withOpacity(0.4),
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: c.shadow,
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.workspace_premium_rounded,
-                size: 18,
-                color: AppColors.premiumAccent,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                'ÖDEME BİLGİSİ',
-                style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.premiumAccent,
-                  letterSpacing: 1.2,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: paletteText(
+                        debt
+                            ? c.red
+                            : credit
+                            ? c.positive
+                            : c.textSecondary,
+                        14,
+                        FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      CurrencyFormatter.format(balance.netBalance.abs()),
+                      style: paletteText(c.text, 40, FontWeight.w800, -1.5),
+                    ),
+                  ],
                 ),
               ),
+              if (!debt && !credit)
+                const IllustrationView(Illustration.settled),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          RichText(
-            text: TextSpan(
-              style: AppTextStyles.bodyLarge.copyWith(color: Colors.white),
+          Text(who, style: paletteText(c.textSecondary, 14)),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: c.muted,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
               children: [
-                TextSpan(text: '$memberName kişisine '),
-                TextSpan(
-                  text: CurrencyFormatter.format(debt.amount),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                Expanded(
+                  child: Text(
+                    tr('Toplam harcaman', 'You\'ve spent'),
+                    style: paletteText(c.textSecondary, 14, FontWeight.w700),
+                  ),
                 ),
-                const TextSpan(text: ' borçlusun'),
+                Text(
+                  CurrencyFormatter.format(balance.totalSpent),
+                  style: paletteText(c.text, 18, FontWeight.w800),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
+          if (debt && balance.owes.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            _PillButton(palette: c, label: tr('Öde', 'Pay'), onPressed: onPay),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PillButton extends StatelessWidget {
+  const _PillButton({
+    required this.palette,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final KirisiyoPalette palette;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: palette.green,
+        foregroundColor: palette.onGreen,
+        minimumSize: const Size.fromHeight(50),
+        shape: const StadiumBorder(),
+      ),
+      child: Text(
+        label,
+        style: paletteText(palette.onGreen, 16, FontWeight.w800),
+      ),
+    );
+    return PressScale(child: button);
+  }
+}
+
+/// Bir alacaklının ödeme bilgisi: tutar, IBAN ve hesap sahibi.
+class _PaymentDetails extends StatelessWidget {
+  const _PaymentDetails({
+    required this.palette,
+    required this.debt,
+    this.iban,
+    this.fullName,
+  });
+
+  final KirisiyoPalette palette;
+  final DebtRecord debt;
+  final String? iban;
+  final String? fullName;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = palette;
+    final hasIban = iban != null && iban!.trim().isNotEmpty;
+    final holder =
+        fullName != null && fullName!.trim().isNotEmpty
+            ? fullName!
+            : debt.toMemberName;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('${debt.toMemberName} kişisine', 'To ${debt.toMemberName}'),
+            style: paletteText(c.textSecondary, 14),
+          ),
+          Text(
+            CurrencyFormatter.format(debt.amount),
+            style: paletteText(c.text, 32, FontWeight.w800, -1),
+          ),
+          const SizedBox(height: 8),
           if (hasIban) ...[
-            _CopyableRow(
-              icon: Icons.account_balance_rounded,
-              label: creditorIban!,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _CopyableRow(icon: Icons.person_rounded, label: bankAccountHolder),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Borcunu bu bilgiler ile banka uygulamandan ödeyebilirsin.',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: Colors.white.withOpacity(0.7),
-              ),
+            _CopyRow(palette: c, label: 'IBAN', value: iban!),
+            _CopyRow(
+              palette: c,
+              label: tr('Hesap sahibi', 'Account holder'),
+              value: holder,
             ),
           ] else
             Text(
-              '$memberName henüz IBAN bilgisini eklemedi.',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: Colors.white.withOpacity(0.7),
+              tr(
+                '${debt.toMemberName} henüz IBAN eklemedi.',
+                '${debt.toMemberName} hasn\'t added an IBAN yet.',
               ),
+              style: paletteText(c.textSecondary, 14),
             ),
         ],
       ),
@@ -333,21 +475,27 @@ class _PaymentInstructionCard extends StatelessWidget {
   }
 }
 
-class _CopyableRow extends StatefulWidget {
-  const _CopyableRow({required this.icon, required this.label});
+class _CopyRow extends StatefulWidget {
+  const _CopyRow({
+    required this.palette,
+    required this.label,
+    required this.value,
+  });
 
-  final IconData icon;
+  final KirisiyoPalette palette;
   final String label;
+  final String value;
 
   @override
-  State<_CopyableRow> createState() => _CopyableRowState();
+  State<_CopyRow> createState() => _CopyRowState();
 }
 
-class _CopyableRowState extends State<_CopyableRow> {
+class _CopyRowState extends State<_CopyRow> {
   bool _copied = false;
 
-  Future<void> _handleCopy() async {
-    await Clipboard.setData(ClipboardData(text: widget.label));
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.value));
+    HapticFeedback.lightImpact();
     if (!mounted) return;
     setState(() => _copied = true);
     Future.delayed(const Duration(milliseconds: 1500), () {
@@ -357,212 +505,165 @@ class _CopyableRowState extends State<_CopyableRow> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.06),
-        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        border: Border.all(
-          color:
-              _copied
-                  ? AppColors.creditGreen.withOpacity(0.5)
-                  : Colors.white.withOpacity(0.12),
+    final c = widget.palette;
+    return InkWell(
+      onTap: _copy,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: c.line)),
         ),
-      ),
-      child: Row(
-        children: [
-          Icon(widget.icon, size: 18, color: AppColors.premiumAccent),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              widget.label,
-              style: AppTextStyles.labelLarge.copyWith(
-                color: Colors.white,
-                letterSpacing: 0.5,
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(widget.label, style: paletteText(c.textSecondary, 12)),
+                  Text(
+                    widget.value,
+                    style: paletteText(c.text, 15, FontWeight.w700),
+                  ),
+                ],
               ),
-              overflow: TextOverflow.ellipsis,
             ),
-          ),
-          IconButton(
-            onPressed: _copied ? null : _handleCopy,
-            icon: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child:
-                  _copied
-                      ? const Icon(
-                        Icons.check_rounded,
-                        key: ValueKey('copied'),
-                        size: 18,
-                        color: AppColors.creditGreen,
-                      )
-                      : const Icon(
-                        Icons.copy_rounded,
-                        key: ValueKey('copy'),
-                        size: 18,
-                        color: AppColors.premiumAccent,
-                      ),
+            const SizedBox(width: 12),
+            IconSwap(
+              child: Icon(
+                _copied ? KirisiyoIcons.check : KirisiyoIcons.copy,
+                key: ValueKey(_copied),
+                size: 22,
+                color: c.green,
+                semanticLabel:
+                    _copied
+                        ? tr('Kopyalandı', 'Copied')
+                        : tr('Kopyala', 'Copy'),
+              ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MyBalanceCard extends StatelessWidget {
-  const _MyBalanceCard({required this.balance, this.onMarkPaid});
-  final BalanceModel balance;
-  final VoidCallback? onMarkPaid;
-
-  @override
-  Widget build(BuildContext context) {
-    final isInDebt = balance.isInDebt;
-
-    return AppGradientCard(
-      gradient: isInDebt ? AppColors.debtGradient : AppColors.creditGradient,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Benim Bakiyem',
-                  style: AppTextStyles.labelMedium.copyWith(
-                    color: Colors.white.withOpacity(0.8),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  CurrencyFormatter.format(balance.netBalance),
-                  style: AppTextStyles.amountLarge.copyWith(
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  isInDebt
-                      ? '${balance.owes.length} kişiye borçlusun'
-                      : balance.isInCredit
-                      ? '${balance.isOwed.length} kişi sana borçlu'
-                      : 'Bakiyen sıfır 🎉',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: Colors.white.withOpacity(0.9),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (isInDebt && onMarkPaid != null) ...[
-            const SizedBox(width: AppSpacing.sm),
-            _MarkPaidButton(onPressed: onMarkPaid!),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _MarkPaidButton extends StatelessWidget {
-  const _MarkPaidButton({required this.onPressed});
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withOpacity(0.18),
-      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        onTap: onPressed,
-        child: const Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.check_circle_rounded, color: Colors.white, size: 22),
-              SizedBox(height: 2),
-              Text(
-                'Ödendi',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
   }
 }
 
-class _BalanceListTile extends StatelessWidget {
-  const _BalanceListTile({required this.balance});
+class _PersonRow extends StatelessWidget {
+  const _PersonRow({
+    required this.palette,
+    required this.balance,
+    required this.isMe,
+    required this.owesMe,
+    required this.onNudge,
+  });
+
+  final KirisiyoPalette palette;
   final BalanceModel balance;
+  final bool isMe;
+
+  /// Bu kişinin bana borcu; yoksa `null` ve dürtme düğmesi çıkmaz.
+  final double? owesMe;
+  final void Function(BuildContext context, double amount) onNudge;
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      child: Row(
-        children: [
-          MemberAvatar(name: balance.memberName),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Text(balance.memberName, style: AppTextStyles.labelLarge),
-          ),
-          AmountDisplay(amount: balance.netBalance),
-        ],
+    final c = palette;
+    final debt = balance.isInDebt;
+    final credit = balance.isInCredit;
+    final name = balance.memberName;
+    final owed = owesMe;
+    final status =
+        owed != null
+            ? tr(
+              'sana ${CurrencyFormatter.format(owed)} borçlu',
+              'owes you ${CurrencyFormatter.format(owed)}',
+            )
+            : debt
+            ? balance.owes
+                .map(
+                  (d) => tr(
+                    '${d.toMemberName} kişisine ödeyecek',
+                    'pays ${d.toMemberName}',
+                  ),
+                )
+                .join(', ')
+            : credit
+            ? tr('alacaklı', 'is owed')
+            : tr('hesabı kapalı', 'settled');
+    final amount = CurrencyFormatter.format(balance.netBalance.abs());
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.line)),
       ),
-    );
-  }
-}
-
-class _SettlementCard extends StatelessWidget {
-  const _SettlementCard({required this.settlement});
-  final SettlementModel settlement;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
       child: Row(
         children: [
-          MemberAvatar(name: settlement.fromMemberName, size: AvatarSize.small),
-          const SizedBox(width: AppSpacing.sm),
-          const Icon(
-            Icons.arrow_forward_rounded,
-            size: 16,
-            color: AppColors.textSecondary,
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: c.muted,
+            child: Text(
+              name.characters.first,
+              style: paletteText(c.text, 15, FontWeight.w800),
+            ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          MemberAvatar(name: settlement.toMemberName, size: AvatarSize.small),
-          const SizedBox(width: AppSpacing.md),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${settlement.fromMemberName} → ${settlement.toMemberName}',
-                  style: AppTextStyles.labelMedium,
-                  overflow: TextOverflow.ellipsis,
+                  isMe ? tr('$name (sen)', '$name (you)') : name,
+                  style: paletteText(c.text, 16, FontWeight.w700),
+                ),
+                Text(status, style: paletteText(c.textSecondary, 13)),
+                Text(
+                  tr(
+                    '${CurrencyFormatter.format(balance.totalSpent)} harcadı',
+                    'Spent ${CurrencyFormatter.format(balance.totalSpent)}',
+                  ),
+                  style: paletteText(c.text, 13, FontWeight.w700),
                 ),
               ],
             ),
           ),
-          Text(
-            CurrencyFormatter.format(settlement.amount),
-            style: AppTextStyles.labelLarge.copyWith(
-              color: AppColors.creditGreen,
+          const SizedBox(width: 8),
+          if (owed != null)
+            // Düğmenin kendi context'i: iPad paylaşım penceresi oradan çıkar.
+            Builder(
+              builder:
+                  (context) => PressScale(
+                    child: FilledButton(
+                      onPressed: () => onNudge(context, owed),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: c.green,
+                        foregroundColor: c.onGreen,
+                        minimumSize: const Size(72, 44),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text(
+                        tr('Dürt', 'Nudge'),
+                        style: paletteText(c.onGreen, 14, FontWeight.w800),
+                      ),
+                    ),
+                  ),
+            )
+          else
+            Text(
+              credit
+                  ? '+$amount'
+                  : debt
+                  ? '−$amount'
+                  : amount,
+              style: paletteText(
+                credit
+                    ? c.positive
+                    : debt
+                    ? c.red
+                    : c.textSecondary,
+                16,
+                FontWeight.w800,
+              ),
             ),
-          ),
         ],
       ),
     );

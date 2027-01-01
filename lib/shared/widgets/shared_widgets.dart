@@ -1,3 +1,4 @@
+import '../../core/utils/formatters.dart';
 import 'package:flutter/material.dart';
 import '../../app/app_colors.dart';
 import '../../app/app_spacing.dart';
@@ -48,15 +49,6 @@ class MemberAvatar extends StatelessWidget {
         border:
             isSelected
                 ? Border.all(color: AppColors.primary, width: 2.5)
-                : null,
-        boxShadow:
-            isSelected
-                ? [
-                  BoxShadow(
-                    color: AppColors.primary.withOpacity(0.4),
-                    blurRadius: 8,
-                  ),
-                ]
                 : null,
       ),
       child: Center(
@@ -121,7 +113,7 @@ class AmountDisplay extends StatelessWidget {
     final absAmount = amount.abs();
 
     return Text(
-      '$sign₺${absAmount.toStringAsFixed(2)}',
+      '$sign${CurrencyFormatter.format(absAmount)}',
       style: (style ?? AppTextStyles.bodyLarge).copyWith(color: color),
     );
   }

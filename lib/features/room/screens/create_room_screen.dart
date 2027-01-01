@@ -1,18 +1,15 @@
+import '../../../core/utils/share_invite.dart';
+import '../../../core/services/app_settings.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import '../../../app/app_colors.dart';
-import '../../../app/app_spacing.dart';
-import '../../../app/app_text_styles.dart';
 import '../../../app/router.dart';
+import '../../../app/kirisiyo_palette.dart';
+import '../../../shared/widgets/palette_widgets.dart';
+import '../../../shared/widgets/privacy_link.dart';
 import '../../../core/constants/app_constants.dart';
-import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_text_field.dart';
-import '../../../core/widgets/state_widgets.dart';
-import '../../../shared/widgets/shared_widgets.dart';
+import '../../../core/utils/formatters.dart';
 import '../providers/room_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 /// Oda oluşturma ekranı.
 ///
@@ -34,6 +31,14 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   final _roomNameController = TextEditingController();
   final _memberNameController = TextEditingController();
   final _memberNameFocusNode = FocusNode();
+  String _currency = AppConstants.defaultCurrency;
+
+  @override
+  void initState() {
+    super.initState();
+    // Ana ekrandan yeniden gelindiğinde önceki "oda hazır" görünümü kalmasın.
+    context.read<RoomProvider>().startNewRoom();
+  }
 
   @override
   void dispose() {
@@ -45,159 +50,237 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
-      title: 'Oda Oluştur',
-      body: Consumer<RoomProvider>(
-        builder: (context, provider, _) {
-          if (provider.status == RoomStatus.success &&
-              provider.generatedRoomCode != null) {
-            return _buildSuccessView(context, provider);
-          }
+    final c = KirisiyoPalette.of(context);
+    final provider = context.watch<RoomProvider>();
 
-          return Form(
-            key: _formKey,
-            child: ListView(
+    if (provider.status == RoomStatus.success &&
+        provider.generatedRoomCode != null) {
+      return _buildSuccessView(context, provider.generatedRoomCode!);
+    }
+
+    final count = provider.pendingMemberNames.length;
+    return PaletteScaffold(
+      bottom: PaletteButton(
+        label: tr('Oda oluştur', 'Create room'),
+        loading: provider.isLoading,
+        onPressed: () => _createRoom(context, provider),
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: [
+            PaletteTitle(tr('Yeni oda', 'New room')),
+            const SizedBox(height: 16),
+            PaletteField(
+              label: tr('Oda adı', 'Room name'),
+              hint: tr('Örn: Yaz tatili', 'e.g. Summer trip'),
+              controller: _roomNameController,
+              maxLength: AppConstants.roomNameMaxLength,
+              capitalization: TextCapitalization.sentences,
+              validator:
+                  (value) =>
+                      value == null || value.trim().isEmpty
+                          ? tr('Oda adı boş bırakılamaz.', 'Enter a room name.')
+                          : null,
+            ),
+            const SizedBox(height: 24),
+            Text(
+              tr('Para birimi', 'Currency'),
+              style: paletteText(c.text, 20, FontWeight.w800, -.3),
+            ),
+            const SizedBox(height: 12),
+            Material(
+              color: c.muted,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: _pickCurrency,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${currencyName(_currency)} ($_currency)',
+                          style: paletteText(c.text, 16, FontWeight.w700),
+                        ),
+                      ),
+                      Icon(Icons.expand_more_rounded, color: c.textSecondary),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              tr(
+                'Oda kurulunca değiştirilemez.',
+                'Can\'t be changed later.',
+              ),
+              style: paletteText(c.textSecondary, 13),
+            ),
+            const SizedBox(height: 28),
+            Text(
+              count == 0 ? tr('Kimler var?', 'Who\'s in?') : peopleCount(count),
+              style: paletteText(c.text, 20, FontWeight.w800, -.3),
+            ),
+            const SizedBox(height: 12),
+            Row(
               children: [
-                const SizedBox(height: AppSpacing.md),
-                _buildRoomNameSection(context, provider),
-                const SizedBox(height: AppSpacing.xl),
-                _buildMembersSection(context, provider),
-                const SizedBox(height: AppSpacing.xl),
-                _buildCreateButton(context, provider),
+                Expanded(
+                  child: PaletteField(
+                    label: tr('Kişi adı', 'Name'),
+                    controller: _memberNameController,
+                    focusNode: _memberNameFocusNode,
+                    capitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _addMember(context, provider),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  onPressed: () => _addMember(context, provider),
+                  tooltip: tr('Kişi ekle', 'Add person'),
+                  style: IconButton.styleFrom(
+                    backgroundColor: c.green,
+                    fixedSize: const Size(54, 54),
+                  ),
+                  icon: Icon(KirisiyoIcons.plus, color: c.onGreen),
+                ),
               ],
             ),
-          );
-        },
+            for (final (index, name) in provider.pendingMemberNames.indexed)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: c.line)),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundColor: c.muted,
+                      child: Text(
+                        name.characters.first.toUpperCase(),
+                        style: paletteText(c.text, 15, FontWeight.w800),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: paletteText(c.text, 16, FontWeight.w700),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => provider.removeMemberName(index),
+                      tooltip: tr('$name kişisini çıkar', 'Remove $name'),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 20,
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 20),
+            const PrivacyLink(),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildRoomNameSection(BuildContext context, RoomProvider provider) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Oda Adı', style: AppTextStyles.headlineSmall),
-        const SizedBox(height: AppSpacing.sm),
-        AppTextField(
-          label: 'Oda adını girin',
-          hint: 'Örn: Yaz tatili, Hafta sonu gezisi',
-          controller: _roomNameController,
-
-          prefixIcon: Icons.meeting_room_rounded,
-          maxLength: AppConstants.roomNameMaxLength,
-          textCapitalization: TextCapitalization.sentences,
-          validator: (value) {
-            if (value == null || value.trim().isEmpty) {
-              return 'Oda adı boş bırakılamaz.';
-            }
-            return null;
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMembersSection(BuildContext context, RoomProvider provider) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Katılımcılar (${provider.pendingMemberNames.length}/${AppConstants.maxParticipants})',
-          style: AppTextStyles.headlineSmall,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Row(
-          children: [
-            Expanded(
-              child: AppTextField(
-                label: 'Katılımcı adı',
-                hint: 'İsim girin',
-                controller: _memberNameController,
-                focusNode: _memberNameFocusNode,
-                prefixIcon: Icons.person_add_rounded,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _addMember(context, provider),
+  Widget _buildSuccessView(BuildContext context, String code) {
+    final c = KirisiyoPalette.of(context);
+    return PaletteScaffold(
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PaletteButton(
+            label: tr('Odaya git', 'Go to room'),
+            onPressed: () => context.go(AppRoutes.selectMemberPath(code)),
+          ),
+          const SizedBox(height: 10),
+          PaletteButton(
+            label: tr('Davet linki gönder', 'Send invite link'),
+            filled: false,
+            onPressed: () => shareInvite(context, code),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+        children: [
+          PaletteTitle(
+            tr('Oda hazır', 'Room is ready'),
+            subtitle: tr('Arkadaşların bu kodla katılabilir.', 'Friends can join with this code.'),
+          ),
+          const SizedBox(height: 24),
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: c.shadow,
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SelectableText(
+                code,
+                style: paletteText(c.text, 36, FontWeight.w800, 4),
               ),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            _AddMemberButton(onPressed: () => _addMember(context, provider)),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        // Üye listesi
-        ...provider.pendingMemberNames.asMap().entries.map(
-          (entry) => _MemberChip(
-            name: entry.value,
-            onRemove: () => provider.removeMemberName(entry.key),
-          ),
-        ),
-        if (provider.pendingMemberNames.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-            child: Text(
-              'En az bir katılımcı ekleyin.',
-              style: AppTextStyles.bodySmall,
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildCreateButton(BuildContext context, RoomProvider provider) {
-    return AppButton(
-      label: 'Oda Oluştur',
-      onPressed:
-          provider.isLoading ? null : () => _createRoom(context, provider),
-      isLoading: provider.isLoading,
-      icon: Icons.rocket_launch_rounded,
-    );
-  }
-
-  Widget _buildSuccessView(BuildContext context, RoomProvider provider) {
-    final code = provider.generatedRoomCode!;
-    final shareLink = AppConstants.roomInviteLink(code);
-
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.check_circle_rounded,
-            size: 80,
-            color: AppColors.creditGreen,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text('Oda Oluşturuldu!', style: AppTextStyles.headlineLarge),
-          const SizedBox(height: AppSpacing.xl),
-          Text(
-            'Oda Kodu',
-            style: AppTextStyles.labelMedium.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(code, style: AppTextStyles.roomCode),
-          const SizedBox(height: AppSpacing.xl),
-          AppButton(
-            label: 'Odaya Git',
-            onPressed: () => context.go(AppRoutes.selectMemberPath(code)),
-            icon: Icons.arrow_forward_rounded,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppButton(
-            label: 'Bağlantıyı Paylaş',
-            onPressed: () async {
-              await Share.share(
-                'Kırışıyo grubuna katıl ve ortak harcamaları birlikte yönetelim!\n\nKatılım Bağlantısı: $shareLink',
-                subject: 'Kırışıyo Oda Daveti',
-              );
-            },
-            icon: Icons.ios_share_rounded,
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _pickCurrency() async {
+    FocusScope.of(context).unfocus();
+    final c = KirisiyoPalette.of(context);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: c.card,
+      builder:
+          (sheet) => DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: .7,
+            maxChildSize: .95,
+            builder:
+                (_, controller) => ListView(
+                  controller: controller,
+                  children: [
+                    for (final code in AppConstants.currencies.keys)
+                      ListTile(
+                        selected: code == _currency,
+                        title: Text(
+                          currencyName(code),
+                          style: paletteText(c.text, 16, FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          code,
+                          style: paletteText(c.textSecondary, 13),
+                        ),
+                        trailing:
+                            code == _currency
+                                ? Icon(Icons.check_rounded, color: c.text)
+                                : null,
+                        onTap: () => Navigator.pop(sheet, code),
+                      ),
+                  ],
+                ),
+          ),
+    );
+    if (picked != null && mounted) setState(() => _currency = picked);
   }
 
   void _addMember(BuildContext context, RoomProvider provider) {
@@ -212,7 +295,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            provider.errorMessage ?? 'Bu isim eklenemedi.',
+            provider.errorMessage ?? tr('Bu isim eklenemedi.', 'Couldn\'t add this name.'),
           ),
         ),
       );
@@ -226,9 +309,9 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
     if (!_formKey.currentState!.validate()) return;
     if (provider.pendingMemberNames.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          duration: const Duration(seconds: 2),
-          content: Text('En az bir katılımcı ekleyin.'),
+        SnackBar(
+          duration: Duration(seconds: 2),
+          content: Text(tr('En az bir katılımcı ekleyin.', 'Add at least one person.')),
         ),
       );
       return;
@@ -237,6 +320,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
     await provider.createRoom(
       name: _roomNameController.text.trim(),
       memberNames: provider.pendingMemberNames,
+      currency: _currency,
     );
 
     if (provider.hasError && context.mounted) {
@@ -247,62 +331,5 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
         ),
       );
     }
-  }
-}
-
-class _AddMemberButton extends StatelessWidget {
-  const _AddMemberButton({required this.onPressed});
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onPressed,
-      child: Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          gradient: AppColors.primaryGradient,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        ),
-        child: const Icon(Icons.add_rounded, color: Colors.white),
-      ),
-    );
-  }
-}
-
-class _MemberChip extends StatelessWidget {
-  const _MemberChip({required this.name, required this.onRemove});
-  final String name;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        border: Border.all(color: AppColors.divider),
-      ),
-      child: Row(
-        children: [
-          MemberAvatar(name: name, size: AvatarSize.small),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(child: Text(name, style: AppTextStyles.bodyMedium)),
-          IconButton(
-            onPressed: onRemove,
-            icon: const Icon(Icons.close_rounded, size: 18),
-            color: AppColors.textSecondary,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-          ),
-        ],
-      ),
-    );
   }
 }

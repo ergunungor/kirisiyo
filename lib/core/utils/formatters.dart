@@ -1,19 +1,37 @@
+import '../services/app_settings.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_constants.dart';
+
+/// Para biriminin okunur adı.
+String currencyName(String code) {
+  final entry = AppConstants.currencies[code];
+  return entry == null ? code : tr(entry.$2, entry.$3);
+}
 
 /// Para formatlama yardımcıları.
 ///
 /// Tüm para birimi formatlamaları bu class üzerinden yapılır.
 abstract final class CurrencyFormatter {
-  static final NumberFormat _format = NumberFormat.currency(
-    locale: 'tr_TR',
-    symbol: AppConstants.currencySymbol,
+  static String get _locale => tr('tr_TR', 'en_US');
+
+  /// Açık odanın para birimi; RoomProvider günceller.
+  static String code = AppConstants.defaultCurrency;
+
+  static String get symbol {
+    final s = AppConstants.currencies[code]?.$1 ?? code;
+    // Harfli simgeler sayıya yapışmasın (KM 12, CHF 12).
+    return RegExp(r'^[A-Za-zÀ-ž]+$').hasMatch(s) ? '$s\u00a0' : s;
+  }
+
+  static NumberFormat get _format => NumberFormat.currency(
+    locale: _locale,
+    symbol: symbol,
     decimalDigits: 2,
   );
 
-  static final NumberFormat _compact = NumberFormat.compactCurrency(
-    locale: 'tr_TR',
-    symbol: AppConstants.currencySymbol,
+  static NumberFormat get _compact => NumberFormat.compactCurrency(
+    locale: _locale,
+    symbol: symbol,
   );
 
   /// Tam para formatı — ₺1.234,56
@@ -28,9 +46,12 @@ abstract final class CurrencyFormatter {
 
 /// Tarih formatlama yardımcıları.
 abstract final class DateFormatter {
-  static final DateFormat _short = DateFormat('dd MMM', 'tr_TR');
-  static final DateFormat _long = DateFormat('dd MMMM yyyy', 'tr_TR');
-  static final DateFormat _relative = DateFormat('dd MMM yyyy', 'tr_TR');
+  static DateFormat get _short =>
+      DateFormat(tr('dd MMM', 'MMM d'), tr('tr_TR', 'en_US'));
+  static DateFormat get _long =>
+      DateFormat(tr('dd MMMM yyyy', 'MMMM d, yyyy'), tr('tr_TR', 'en_US'));
+  static DateFormat get _relative =>
+      DateFormat(tr('dd MMM yyyy', 'MMM d, yyyy'), tr('tr_TR', 'en_US'));
 
   /// Kısa format — 15 Tem
   static String formatShort(DateTime date) => _short.format(date);
@@ -45,8 +66,8 @@ abstract final class DateFormatter {
     final yesterday = today.subtract(const Duration(days: 1));
     final d = DateTime(date.year, date.month, date.day);
 
-    if (d == today) return 'Bugün';
-    if (d == yesterday) return 'Dün';
+    if (d == today) return tr('Bugün', 'Today');
+    if (d == yesterday) return tr('Dün', 'Yesterday');
     return _relative.format(date);
   }
 }

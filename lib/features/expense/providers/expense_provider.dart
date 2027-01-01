@@ -55,12 +55,16 @@ class ExpenseProvider extends ChangeNotifier {
   /// Oda harcamalarını yükler.
   ///
   /// TODO [Developer 3]: [_expenseRepository.getExpensesByRoom] çağrısı yapın.
+  String? _loadedRoomId;
+
   Future<void> loadExpenses(String roomId) async {
-    _setLoading();
+    // Aynı odanın listesi ekrandayken yükleniyor göstergesine dönme.
+    if (_loadedRoomId != roomId) _setLoading();
 
     try {
       // TODO [Developer 3]: Repository çağrısını implement edin.
       _expenses = await _expenseRepository.getExpensesByRoom(roomId);
+      _loadedRoomId = roomId;
       _setSuccess();
     } catch (e) {
       _setError(e.toString());
@@ -108,19 +112,15 @@ class ExpenseProvider extends ChangeNotifier {
   /// Harcamayı siler.
 
   Future<void> deleteExpense(String expenseId) async {
-    _setLoading();
-
     try {
-      // Veritabanından sil
       await _expenseRepository.deleteExpense(expenseId);
 
-      // Ekrandaki listeden de çıkar ve UI'a haber ver
       _expenses = _expenses.where((e) => e.id != expenseId).toList();
-      notifyListeners(); // <-- Bunu mutlaka ekle ki sildiğin an ekrandan da kaysın
-
-      _setSuccess();
+      notifyListeners(); // _setSuccess() yerine sadece notifyListeners() kullanıyoruz
     } catch (e) {
-      _setError(e.toString());
+      // _setError(e.toString()); <-- BU SATIRI TAMAMEN SİL!
+      // Sayfanın çökmesine neden olan suçlu bu.
+      rethrow; // Hatayı sadece UI'daki confirmDismiss'e fırlatıyoruz, o SnackBar gösterecek.
     }
   }
 

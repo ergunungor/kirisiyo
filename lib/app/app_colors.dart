@@ -26,69 +26,69 @@ abstract final class AppColors {
 
   // ── Arka Plan Renkleri ───────────────────────────────────────────────────
 
-  /// Ana arka plan (dark theme)
-  static const Color backgroundDark = Color(0xFF0F0E1A);
+  /// Ana arka plan — sıcak kâğıt (ad geçmişten kaldı, tema artık açık)
+  static const Color backgroundDark = Color(0xFFF2EEE6);
 
   /// Kart arka planı
-  static const Color surface = Color(0xFF1C1B2E);
+  static const Color surface = Color(0xFFFAF8F3);
 
   /// Yükseltilmiş kart arka planı
-  static const Color surfaceElevated = Color(0xFF252438);
+  static const Color surfaceElevated = Color(0xFFFFFFFF);
 
   /// Bölücü rengi
-  static const Color divider = Color(0xFF2E2D42);
+  static const Color divider = Color(0xFFDDD7CA);
 
   // ── Metin Renkleri ───────────────────────────────────────────────────────
 
   /// Ana metin rengi
-  static const Color textPrimary = Color(0xFFF0EEFF);
+  static const Color textPrimary = Color(0xFF1B1A17);
 
   /// İkincil metin rengi
-  static const Color textSecondary = Color(0xFF9B99B8);
+  static const Color textSecondary = Color(0xFF6B665B);
 
   /// Devre dışı metin rengi
-  static const Color textDisabled = Color(0xFF4A4862);
+  static const Color textDisabled = Color(0xFFA9A396);
 
   // ── Anlam Renkleri ───────────────────────────────────────────────────────
 
   /// Borç rengi (kırmızı)
-  static const Color debtRed = Color(0xFFFF5A7E);
+  static const Color debtRed = Color(0xFFD13F5C);
 
   /// Alacak rengi (yeşil)
-  static const Color creditGreen = Color(0xFF2ECC71);
+  static const Color creditGreen = Color(0xFF4D6A00);
 
   /// Uyarı rengi (sarı)
-  static const Color warning = Color(0xFFFFC107);
+  static const Color warning = Color(0xFFB7791F);
 
   /// Bilgi rengi (mavi)
-  static const Color info = Color(0xFF4FC3F7);
+  static const Color info = Color(0xFF2F7FB8);
 
   // ── Gradient Tanımları ───────────────────────────────────────────────────
 
   /// Birincil gradient (butonlar, kartlar)
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [primary, Color(0xFF9C63FF)],
+    colors: [primary, primary],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   /// Arka plan gradient
   static const LinearGradient backgroundGradient = LinearGradient(
-    colors: [backgroundDark, Color(0xFF1A1830)],
+    colors: [backgroundDark, backgroundDark],
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
   );
 
   /// Alacak gradient (yeşil tonu)
   static const LinearGradient creditGradient = LinearGradient(
-    colors: [Color(0xFF2ECC71), Color(0xFF1ABC9C)],
+    colors: [creditGreen, creditGreen],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   /// Borç gradient (kırmızı tonu)
   static const LinearGradient debtGradient = LinearGradient(
-    colors: [Color(0xFFFF5A7E), Color(0xFFFF3A6E)],
+    colors: [debtRed, debtRed],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -105,6 +105,6 @@ abstract final class AppColors {
 
   // ── Gölge Renkleri ───────────────────────────────────────────────────────
 
-  static const Color shadowDark = Color(0x806C63FF);
-  static const Color shadowLight = Color(0x20FFFFFF);
+  static const Color shadowDark = Color(0x1F1B1A17);
+  static const Color shadowLight = Color(0x0F1B1A17);
 }

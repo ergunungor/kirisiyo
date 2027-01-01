@@ -1,3 +1,4 @@
+import '../../../core/services/app_settings.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/expense_model.dart';
@@ -51,7 +52,7 @@ class ExpenseRepository implements IExpenseRepository {
       // 3. Gelen veriyi List<ExpenseModel> olarak döndür
       return (response as List).map((e) => ExpenseModel.fromJson(e)).toList();
     } catch (e) {
-      throw Exception('Oda harcamaları getirilemedi: $e');
+      throw Exception(tr('Oda harcamaları getirilemedi: $e', 'Couldn\'t load expenses: $e'));
     }
   }
 
@@ -67,7 +68,7 @@ class ExpenseRepository implements IExpenseRepository {
 
       return ExpenseModel.fromJson(response);
     } catch (e) {
-      throw Exception('Harcama detayı getirilemedi: $e');
+      throw Exception(tr('Harcama detayı getirilemedi: $e', 'Couldn\'t load the expense: $e'));
     }
   }
 
@@ -93,7 +94,7 @@ class ExpenseRepository implements IExpenseRepository {
       // 3. Güncel modeli döndür
       return createdExpense;
     } catch (e) {
-      throw Exception('Harcama oluşturulamadı: $e');
+      throw Exception(tr('Harcama oluşturulamadı: $e', 'Couldn\'t create the expense: $e'));
     }
   }
 
@@ -111,17 +112,25 @@ class ExpenseRepository implements IExpenseRepository {
 
       return ExpenseModel.fromJson(response);
     } catch (e) {
-      throw Exception('Harcama güncellenemedi: $e');
+      throw Exception(tr('Harcama güncellenemedi: $e', 'Couldn\'t update the expense: $e'));
     }
   }
 
   @override
   Future<void> deleteExpense(String id) async {
     try {
-      // expenses tablosundan DELETE yap (CASCADE ayarlıysa splits otomatik silinir)
-      await _supabase.from('expenses').delete().eq('id', id);
+      final response =
+          await _supabase
+              .from('expenses')
+              .delete()
+              .eq('id', id)
+              .select(); // Silinen satırı geri iste
+
+      if (response.isEmpty) {
+        throw Exception(tr('Yetkiniz yok veya harcama zaten silinmiş.', 'Not allowed, or the expense is already deleted.'));
+      }
     } catch (e) {
-      throw Exception('Harcama silinemedi: $e');
+      throw Exception(tr('Harcama silinemedi: $e', 'Couldn\'t delete the expense: $e'));
     }
   }
 
@@ -142,7 +151,7 @@ class ExpenseRepository implements IExpenseRepository {
       final splitsData = splits.map((s) => s.toJson()).toList();
       await _supabase.from('expense_splits').insert(splitsData);
     } catch (e) {
-      throw Exception('Harcama bölüştürmeleri kaydedilemedi: $e');
+      throw Exception(tr('Harcama bölüştürmeleri kaydedilemedi: $e', 'Couldn\'t save the split: $e'));
     }
   }
 
@@ -162,7 +171,7 @@ class ExpenseRepository implements IExpenseRepository {
 
       return ExpenseModel.fromJson(response);
     } catch (e) {
-      throw Exception('Fiş fotoğrafı eklenemedi: $e');
+      throw Exception(tr('Fiş fotoğrafı eklenemedi: $e', 'Couldn\'t attach the receipt: $e'));
     }
   }
 }

@@ -1,3 +1,5 @@
+import '../features/splash/widgets/splash_overlay.dart';
+import '../core/services/app_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'app_theme.dart';
@@ -15,8 +17,37 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 /// Yeni bir feature provider'ı eklerken:
 /// 1. [MultiProvider] listesine ekleyin
 /// 2. Gerekli repository'yi inject edin
-class KirisiyoApp extends StatelessWidget {
+class KirisiyoApp extends StatefulWidget {
   const KirisiyoApp({super.key});
+
+  @override
+  State<KirisiyoApp> createState() => _KirisiyoAppState();
+}
+
+class _KirisiyoAppState extends State<KirisiyoApp> {
+  @override
+  void initState() {
+    super.initState();
+    AppSettings.instance.addListener(_applySettings);
+  }
+
+  @override
+  void dispose() {
+    AppSettings.instance.removeListener(_applySettings);
+    super.dispose();
+  }
+
+  /// Dil ve tema her yerde anında değişsin diye tüm ağacı yeniden çizer.
+  /// Ekran durumu ve gezinme geçmişi korunur.
+  void _applySettings() {
+    void rebuild(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(rebuild);
+    }
+
+    setState(() {});
+    (context as Element).visitChildren(rebuild);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,14 +65,23 @@ class KirisiyoApp extends StatelessWidget {
       child: MaterialApp.router(
         title: 'Kırışıyo',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.dark,
+        theme: AppTheme.light,
         routerConfig: appRouter,
         // ── Lokalizasyon (Türkçe) ─────────────────────────────────────────
-        locale: const Locale('tr', 'TR'),
+        locale: Locale(AppSettings.instance.language),
         builder: (context, child) {
-          // TODO [Developer 1]: Gerekirse global overlay'ler buraya eklenebilir
-          //   Örn: connectivity banner, auth guard, etc.
-          return child ?? const SizedBox.shrink();
+          // Palet parlaklığı MediaQuery'den okur; seçilen tema burada geçer.
+          final media = MediaQuery.of(context);
+          return MediaQuery(
+            data: media.copyWith(
+              platformBrightness: switch (AppSettings.instance.themeMode) {
+                ThemeMode.light => Brightness.light,
+                ThemeMode.dark => Brightness.dark,
+                ThemeMode.system => media.platformBrightness,
+              },
+            ),
+            child: SplashOverlay(child: child ?? const SizedBox.shrink()),
+          );
         },
 
         localizationsDelegates: const [
@@ -49,10 +89,7 @@ class KirisiyoApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        supportedLocales: const [
-          Locale('tr', 'TR'), // Uygulamanın ana dili Türkçe
-          Locale('en', 'US'), // Yedek olarak İngilizce
-        ],
+        supportedLocales: const [Locale('tr'), Locale('en')],
       ),
     );
   }

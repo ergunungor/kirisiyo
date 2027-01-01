@@ -86,8 +86,11 @@ class BalanceProvider extends ChangeNotifier {
     }
   }
 
+  String? _loadedRoomId;
+
   Future<void> loadAll({required String roomId, String? memberId}) async {
-    _setLoading();
+    // Aynı odanın bakiyesi ekrandayken yükleniyor göstergesine dönme.
+    if (_loadedRoomId != roomId) _setLoading();
 
     try {
       // Tek çağrıda hesaplayıp settlement'ları balances içinden türetiyoruz
@@ -111,6 +114,7 @@ class BalanceProvider extends ChangeNotifier {
         _myBalance = _balances.where((b) => b.memberId == memberId).firstOrNull;
       }
 
+      _loadedRoomId = roomId;
       _setSuccess();
     } catch (e) {
       _setError(e.toString());

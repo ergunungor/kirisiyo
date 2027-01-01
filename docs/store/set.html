@@ -1,0 +1,55 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:M;src:url(../../website/Manrope.ttf);font-weight:200 800}
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1320px;height:2868px;overflow:hidden;font-family:M,system-ui;color:#17181d;background:#fbfbf7;position:relative}
+h1{position:absolute;left:96px;top:190px;font-size:150px;font-weight:800;letter-spacing:-.04em;line-height:1.12;white-space:nowrap}
+mark{background:#c8f25a;color:#17181d;padding:0 26px 8px;margin-left:-6px;border-radius:30px;display:inline-block;transform:rotate(-2deg)}
+.sub{position:absolute;left:100px;top:750px;font-size:56px;font-weight:600;color:#6d6e72;white-space:nowrap}
+.bg{position:absolute;left:0;right:0;top:1180px;bottom:0;background:#17181d;border-radius:110px 110px 0 0}
+.phone{position:absolute;left:230px;top:920px;width:860px;background:#2c2e36;padding:18px;border-radius:148px;box-shadow:0 50px 110px rgba(0,0,0,.3)}
+.phone img{display:block;width:100%;border-radius:132px}
+.wrap{position:absolute;left:92px;width:1136px;filter:drop-shadow(0 60px 60px rgba(0,0,0,.45))}
+.fis{background:#c8f25a;padding:76px 84px 116px;border-radius:44px 44px 0 0;--z:34px;clip-path:polygon(0 0,100% 0,100% calc(100% - var(--z)),95% 100%,90% calc(100% - var(--z)),85% 100%,80% calc(100% - var(--z)),75% 100%,70% calc(100% - var(--z)),65% 100%,60% calc(100% - var(--z)),55% 100%,50% calc(100% - var(--z)),45% 100%,40% calc(100% - var(--z)),35% 100%,30% calc(100% - var(--z)),25% 100%,20% calc(100% - var(--z)),15% 100%,10% calc(100% - var(--z)),5% 100%,0 calc(100% - var(--z)))}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:52px;font-weight:700;white-space:nowrap}
+.line{border-top:6px dashed rgba(23,24,29,.3);margin:46px 0 40px}
+.av{display:inline-flex;width:118px;height:118px;border-radius:50%;background:#17181d;color:#c8f25a;align-items:center;justify-content:center;font-size:50px;font-weight:800;border:7px solid #c8f25a;margin-left:-26px}
+.av:first-child{margin-left:0}
+.big{font-size:212px;font-weight:800;letter-spacing:-.035em;line-height:1.15;white-space:nowrap}
+.med{font-size:60px;font-weight:700}
+.btn{display:inline-block;background:#17181d;color:#c8f25a;font-size:52px;font-weight:800;padding:30px 70px;border-radius:80px}
+/* koyu/limon dönüşümü */
+body.lime{background:#c8f25a}
+body.lime .sub{color:#3f4a1c}
+body.lime mark{background:#17181d;color:#c8f25a}
+body.lime .fis{background:#fbfbf7}
+body.lime .av{border-color:#fbfbf7}
+</style><body>
+<script>
+const q=new URLSearchParams(location.search),L=q.get('l')||'tr',N=+q.get('n')||1;
+const T={
+tr:{h:[['Hesap','kırışmaya','geldi'],['Harcamayı','ekle,','bölüşsün'],['Kim kime','ne borçlu,','belli'],['Borcu','olanı','dürt'],['Kodu at,','herkes','katılsın']],
+ hi:[1,2,1,2,1],s:['Ortak harcamalar tek odada','Kim ödedi, kimler katılıyor','Hesap makinesine gerek yok','Tek dokunuşla hatırlat','Üyelik yok, e-posta yok'],
+ room:'Kapadokya gezisi',av:'EMDC',owes:'Mert sana borçlu',nudge:'Dürt',amt:'₺2.267,50',
+ item:'Market',paid:'Ece ödedi',each:'Kişi başı',eamt:'₺210',total:'₺840',
+ pays:[['Can','Deniz','₺3.602,50'],['Mert','Ece','₺2.267,50'],['Mert','Deniz','₺745,00']],sum:'3 ödemeyle hesap kapanır',
+ msg:'“Selam Mert, küçük bir dürtme: Kapadokya gezisi odasında bana ₺2.267,50 borcun görünüyor.”',code:'Oda kodu',cv:'RBMR43C8',join:'4 kişi odada'},
+en:{h:[['Split it,','stay','friends'],['Add it,','split it'],['See who','owes whom'],['Nudge who','owes you'],['Share a code,',"everyone's in"]],
+ hi:[2,1,1,0,1],s:['Shared costs in one room','Who paid and who’s in','No calculator needed','One tap to remind them','No sign-up, no email'],
+ room:'Cappadocia trip',av:'EMDC',owes:'Max owes you',nudge:'Nudge',amt:'₺2,267.50',
+ item:'Groceries',paid:'Emma paid',each:'Each',eamt:'₺210',total:'₺840',
+ pays:[['Chris','Dana','₺3,602.50'],['Max','Emma','₺2,267.50'],['Max','Dana','₺745.00']],sum:'3 payments settle it all',
+ msg:'“Hi Max, a little nudge: you owe me ₺2,267.50 in Cappadocia trip.”',code:'Room code',cv:'FTMKAKGN',join:'4 people in'}}[L];
+document.documentElement.lang=L;
+const i=N-1,scr=['harcamalar','ekle','bakiye','bakiye','uyeler'][i];
+const avs=[...T.av].map(c=>`<b class="av">${c}</b>`).join('');
+const head=r=>`<div class="row"><span>${r}</span><span>${avs}</span></div><div class="line"></div>`;
+const cards=[
+ head(T.room)+`<div class="med">${T.owes}</div><div class="big">${T.amt}</div><div class="btn" style="margin-top:20px">${T.nudge}</div>`,
+ `<div class="row"><span style="font-size:76px;font-weight:800">🛒 ${T.item}</span><span style="font-size:76px;font-weight:800">${T.total}</span></div><div class="med" style="font-weight:600;margin-top:10px">${T.paid}</div><div class="line"></div><div class="row">${avs.replace(/<b class="av">(.)<\/b>/g,(m,c)=>`<span style="text-align:center"><b class="av" style="width:170px;height:170px;margin:0">${c}</b><br><span style="font-size:56px;font-weight:800">${T.eamt}</span></span>`)}</div>`,
+ T.pays.map(p=>`<div style="font-size:58px;font-weight:800">${p[0]} → ${p[1]}</div><div style="font-size:112px;font-weight:800;letter-spacing:-.03em;line-height:1.2">${p[2]}</div><div class="line" style="margin:26px 0 30px"></div>`).join('')+`<div class="med">${T.sum}</div>`,
+ `<div class="med" style="line-height:1.35;font-size:72px">${T.msg}</div><div class="line"></div><div class="row"><span class="btn" style="font-size:72px;padding:40px 110px">👉 ${T.nudge}</span></div>`,
+ head(T.code)+`<div class="big" style="font-size:162px;letter-spacing:.03em">${T.cv}</div><div class="med" style="margin-top:16px">${T.join}</div>`];
+if(N==2||N==4)document.body.className='lime';
+const tilt=[-3.5,3,-2.5,3.5,-3][i], yy=[1720,1860,1580,1900,1900][i];
+document.body.innerHTML=`<h1>${T.h[i].map((w,k)=>k==T.hi[i]?`<mark>${w}</mark>`:w).join('<br>')}</h1><div class="sub">${T.s[i]}</div><div class="bg"></div><div class="phone"><img src="ham/${L}-${scr}.png"></div><div class="wrap" style="top:${yy}px;transform:rotate(${tilt}deg)"><div class="fis">${cards[i]}</div></div>`;
+</script>

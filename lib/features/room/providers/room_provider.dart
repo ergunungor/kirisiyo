@@ -1,7 +1,11 @@
+import '../../../core/services/app_settings.dart';
+import '../../../core/services/recent_rooms.dart';
+import '../../../core/services/base_repository.dart';
 import 'package:flutter/foundation.dart';
 import '../models/room_model.dart';
 import '../repositories/room_repository.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/services/local_storage_service.dart';
 
 /// Oda yönetimi state enum'u.
@@ -49,6 +53,14 @@ class RoomProvider extends ChangeNotifier {
   String? _generatedRoomCode;
   String? get generatedRoomCode => _generatedRoomCode;
 
+  /// Tutarlar her zaman açık odanın biriminde yazılır.
+  @override
+  void notifyListeners() {
+    CurrencyFormatter.code =
+        _currentRoom?.currency ?? AppConstants.defaultCurrency;
+    super.notifyListeners();
+  }
+
   // ── Aksiyon Metodları ────────────────────────────────────────────────────
 
   /// Oda oluşturma flow'unda üye ismi ekler.
@@ -63,7 +75,12 @@ class RoomProvider extends ChangeNotifier {
     );
 
     if (isDuplicate) {
-      _setError('Bu isim zaten listeye eklenmiş.');
+      _setError(
+        tr(
+          'Bu isim zaten listeye eklenmiş.',
+          'This name is already on the list.',
+        ),
+      );
       return;
     }
 
@@ -86,10 +103,19 @@ class RoomProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// "Oda oluştur" formunu temiz başlatır (bildirim göndermez).
+  void startNewRoom() {
+    _generatedRoomCode = null;
+    _pendingMemberNames = [];
+    _errorMessage = null;
+    _status = RoomStatus.idle;
+  }
+
   /// Yeni oda oluşturur.
   Future<void> createRoom({
     required String name,
     required List<String> memberNames,
+    String currency = AppConstants.defaultCurrency,
   }) async {
     _setLoading();
 
@@ -97,6 +123,7 @@ class RoomProvider extends ChangeNotifier {
       final room = await _roomRepository.createRoom(
         name: name,
         memberNames: memberNames,
+        currency: currency,
       );
       _currentRoom = room;
       _generatedRoomCode = room.code;
@@ -112,30 +139,25 @@ class RoomProvider extends ChangeNotifier {
 
   /// Oda koduna göre odayı yükler ve varsa önceden seçilmiş üyeyi eşleştirir.
   Future<void> loadRoomByCode(String code) async {
-    _setLoading();
+    // Oda zaten elimizdeyse hemen göster, arkada tazele.
+    if (_currentRoom?.code != code) _setLoading();
 
     try {
       final room = await _roomRepository.getRoomByCode(code);
       _currentRoom = room;
 
-      // ── KRİTİK DÜZELTME: Hafızadaki üye seçimini otomatik yükle ──────
-      final savedMemberId = LocalStorageService.getString(
-        AppConstants.prefCurrentMemberId,
-      );
-
-      if (savedMemberId != null && room.members.isNotEmpty) {
-        try {
-          _currentMember = room.members.firstWhere(
-            (m) => m.id == savedMemberId,
-          );
-        } catch (_) {
-          // Eğer kaydedilen üye o odada yoksa resetle
-          _currentMember = null;
-        }
-      }
-      // ─────────────────────────────────────────────────────────────────
+      // Bu odada daha önce kim olduğunu hatırla.
+      final savedMemberId =
+          RecentRooms.memberIdFor(room.code) ??
+          LocalStorageService.getString(AppConstants.prefCurrentMemberId);
+      _currentMember =
+          room.members.where((m) => m.id == savedMemberId).firstOrNull;
+      if (_currentMember != null) await _remember();
 
       _setSuccess();
+    } on NotFoundException catch (e) {
+      await RecentRooms.remove(code); // silinmiş oda listede kalmasın
+      _setError(e.toString());
     } catch (e) {
       _setError(e.toString());
     }
@@ -149,10 +171,7 @@ class RoomProvider extends ChangeNotifier {
       debugPrint('claimMember hatası: $e');
     }
     _currentMember = member;
-    await LocalStorageService.setString(
-      AppConstants.prefCurrentMemberId,
-      member.id,
-    );
+    await _remember();
     notifyListeners();
   }
 
@@ -202,14 +221,47 @@ class RoomProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Odayı veritabanından herkes için siler. Silinemezse hata fırlatır.
+  Future<void> deleteRoom() async {
+    final room = _currentRoom;
+    if (room == null) return;
+    await _roomRepository.deleteRoom(room.id);
+    await leaveRoom();
+  }
+
   /// Odadan çıkar: local session bilgisini temizler ve state'i sıfırlar.
   Future<void> leaveRoom() async {
+    final code = _currentRoom?.code;
+    if (code != null) await RecentRooms.remove(code);
     await LocalStorageService.remove(AppConstants.prefCurrentRoomCode);
     await LocalStorageService.remove(AppConstants.prefCurrentMemberId);
     reset();
   }
 
   // ── Private Yardımcı Metodlar ─────────────────────────────────────────────
+
+  /// Odayı hem "açık oda" hem de "son odalar" olarak kaydeder.
+  Future<void> _remember() async {
+    final room = _currentRoom;
+    final member = _currentMember;
+    if (room == null || member == null) return;
+    await LocalStorageService.setString(
+      AppConstants.prefCurrentRoomCode,
+      room.code,
+    );
+    await LocalStorageService.setString(
+      AppConstants.prefCurrentMemberId,
+      member.id,
+    );
+    await RecentRooms.save(
+      RecentRoom(
+        code: room.code,
+        name: room.name,
+        memberId: member.id,
+        memberName: member.name,
+      ),
+    );
+  }
 
   void _setLoading() {
     _status = RoomStatus.loading;

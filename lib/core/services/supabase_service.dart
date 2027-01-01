@@ -14,11 +14,11 @@ class SupabaseService {
   SupabaseService._();
 
   /// Supabase URL'i — environment variable veya flutter_dotenv ile yönetin.
-  static const String _supabaseUrl = 'https://jucclctpanzvbudtkvwq.supabase.co';
+  static const String _supabaseUrl = 'https://dgqwlafsoxuounfqrojh.supabase.co';
 
   /// Supabase Anon Key'i.
   static const String _supabaseAnonKey =
-      'sb_publishable_buDjT-QBUnM3tQI4xVdjwg_ohdUYucp';
+      'sb_publishable_VEuqhyYWUm6JL4CniYO_6g_lSXNj3Ar';
 
   /// Supabase istemcisini başlatır.
   static Future<void> initialize() async {

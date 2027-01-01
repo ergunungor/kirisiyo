@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Kırışıyo mark</title>
+  <g fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="miter" stroke-miterlimit="10">
+    <path d="M104 28V80L64 90"/>
+    <path d="M64 106L104 96V104L64 114"/>
+    <path d="M64 130L104 120V208C120 236 172 236 188 208C190 202 192 192 192 180C192 150 164 130 128 114L192 98"/>
+    <path d="M128 28V74L192 58"/>
+    <path d="M192 74L128 90V98L192 82"/>
+    <path d="M128 132C150 141 168 152 168 176V190C160 204 136 204 128 196Z"/>
+  </g>
+</svg>

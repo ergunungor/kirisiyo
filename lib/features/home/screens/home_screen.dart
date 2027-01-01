@@ -1,238 +1,257 @@
+import 'dart:async';
+
+import '../../../core/services/app_settings.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
-import '../../../app/app_colors.dart';
-import '../../../app/app_spacing.dart';
-import '../../../app/app_text_styles.dart';
+
+import '../../../app/kirisiyo_palette.dart';
 import '../../../app/router.dart';
 import '../../../core/constants/app_constants.dart';
-import '../../../core/widgets/app_button.dart';
-import '../../../shared/widgets/shared_widgets.dart';
+import '../../../core/services/recent_rooms.dart';
+import '../../../shared/widgets/palette_widgets.dart';
+import '../../../shared/widgets/illustrations.dart';
+import '../../../shared/widgets/glass/undo_toast.dart';
 
-/// Ana ekran.
-///
-/// "Oda Oluştur" ve "Odaya Gir" seçeneklerini sunar.
-/// Developer 1 (Frontend Lead) bu ekranı yönetir.
-///
-/// TODO [Developer 1]: Tasarım onaylandıktan sonra
-///   arka plan animasyonu eklenebilir (flutter_animate ile).
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, this.errorMessage});   // ← errorMessage eklendi
-  final String? errorMessage;                          // ← eklendi
+/// Ana ekran: daha önce girilen odalar, "Oda oluştur" ve "Odaya gir".
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key, this.errorMessage});
+  final String? errorMessage;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  RecentRoom? _removed;
+  int _removedIndex = 0;
+  bool _toastVisible = false;
+  Timer? _toastTimer;
+
+  @override
+  void dispose() {
+    _toastTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Odayı yalnızca bu cihazın listesinden kaldırır; oda silinmez.
+  void _removeRoom(int index, RecentRoom room) {
+    RecentRooms.remove(room.code);
+    _toastTimer?.cancel();
+    _toastTimer = Timer(const Duration(seconds: 5), () {
+      setState(() => _toastVisible = false);
+    });
+    setState(() {
+      _removed = room;
+      _removedIndex = index;
+      _toastVisible = true;
+    });
+  }
+
+  void _undo() {
+    final room = _removed;
+    if (room == null) return;
+    _toastTimer?.cancel();
+    RecentRooms.insert(_removedIndex, room);
+    setState(() => _toastVisible = false);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
-      padding: false,
-      body: SafeArea(
-        child: Padding(
-          padding: AppSpacing.paddingPage,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (errorMessage != null) _buildErrorBanner(errorMessage!),
-              const Spacer(flex: 2),
-              _buildHeader(),
-              const Spacer(flex: 1),
-              _buildActionCards(context),
-              const Spacer(flex: 2),
-              _buildFooter(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-  Widget _buildErrorBanner(String message) {                 // ← yeni metod
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.debtRed.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        border: Border.all(color: AppColors.debtRed.withOpacity(0.4)),
-      ),
-      child: Row(
+    final c = KirisiyoPalette.of(context);
+    final rooms = RecentRooms.all();
+
+    final page = PaletteScaffold(
+      showAppBar: false,
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.error_outline_rounded,
-              color: AppColors.debtRed, size: 20),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              message,
-              style: AppTextStyles.bodySmall.copyWith(color: AppColors.debtRed),
-            ),
+          PaletteButton(
+            label: tr('Oda oluştur', 'Create room'),
+            onPressed: () => context.push(AppRoutes.createRoom),
+          ),
+          const SizedBox(height: 10),
+          PaletteButton(
+            label: tr('Odaya gir', 'Join room'),
+            filled: false,
+            onPressed: () => context.push(AppRoutes.joinRoom),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'v${AppConstants.appVersion}',
+            textAlign: TextAlign.center,
+            style: paletteText(c.textSecondary, 12),
           ),
         ],
       ),
-    ).animate().fadeIn().slideY(begin: -0.1, end: 0);
-  }
-
-
-  Widget _buildHeader() {
-    return Column(
-      children: [
-        // Logo
-        Container(
-          width: 80,
-          height: 80,
-          decoration: BoxDecoration(
-            gradient: AppColors.primaryGradient,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.shadowDark,
-                blurRadius: 24,
-                spreadRadius: 4,
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+        children: [
+          Row(
+            children: [
+              const BrandMark(size: 36),
+              const SizedBox(width: 10),
+              Text(
+                AppConstants.appName,
+                style: paletteText(c.text, 17, FontWeight.w800),
+              ),
+              const Spacer(),
+              IconButton(
+                onPressed: () => context.push(AppRoutes.settings),
+                tooltip: tr('Ayarlar', 'Settings'),
+                icon: Icon(KirisiyoIcons.settings, color: c.text),
               ),
             ],
           ),
-          child: const Center(
-            child: Text(
-              '₺',
-              style: TextStyle(
-                fontSize: 36,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
+          if (widget.errorMessage != null) ...[
+            const SizedBox(height: 16),
+            Text(
+              widget.errorMessage!,
+              style: paletteText(c.red, 14, FontWeight.w700),
+            ),
+          ],
+          if (rooms.isEmpty) ...[
+            const SizedBox(height: 32),
+            const Center(child: IllustrationView(Illustration.coins)),
+            const SizedBox(height: 32),
+            PaletteTitle(
+              tr('Hesap kırışmaya geldi', 'Split it, settle it'),
+              subtitle: tr(
+                'Arkadaşlarınla ortak harcamaları tek odada tut, '
+                    'kimse hesap tutmasın.',
+                'Keep shared expenses with friends in one room, '
+                    'and nobody has to do the math.',
               ),
             ),
-          ),
-        ).animate().scale(duration: 500.ms, curve: Curves.elasticOut),
-        const SizedBox(height: AppSpacing.lg),
-        Text(
-          AppConstants.appName,
-          style: AppTextStyles.displayMedium,
-        ).animate(delay: 200.ms).fadeIn().slideY(begin: 0.2),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          AppConstants.appTagline,
-          style: AppTextStyles.bodyMedium.copyWith(
-            color: AppColors.textSecondary,
-          ),
-          textAlign: TextAlign.center,
-        ).animate(delay: 300.ms).fadeIn(),
-      ],
+            const SizedBox(height: 24),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: c.shadow,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Örnek: 4 kişi, 570,00 ₺', 'Example: 4 people, ₺570.00'),
+                    style: paletteText(c.textSecondary, 14),
+                  ),
+                  Text(
+                    tr('Kişi başı 142,50 ₺', '₺142.50 each'),
+                    style: paletteText(c.text, 26, FontWeight.w800, -.5),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 32),
+            PaletteTitle(tr('Odaların', 'Your rooms')),
+            const SizedBox(height: 8),
+            for (final (index, room) in rooms.indexed)
+              Dismissible(
+                key: ValueKey(room.code),
+                direction: DismissDirection.endToStart,
+                onDismissed: (_) => _removeRoom(index, room),
+                background: const _RemoveBackground(),
+                child: _RoomRow(room: room),
+              ),
+          ],
+        ],
+      ),
     );
-  }
 
-  Widget _buildActionCards(BuildContext context) {
-    return Column(
+    return Stack(
       children: [
-        // Oda Oluştur
-        _HomeActionCard(
-          title: 'Oda Oluştur',
-          description: 'Yeni bir harcama odası oluştur ve arkadaşlarını davet et',
-          icon: Icons.add_circle_rounded,
-          gradient: AppColors.primaryGradient,
-          onTap: () => context.push(AppRoutes.createRoom),
-        ).animate(delay: 400.ms).fadeIn().slideX(begin: -0.1),
-
-        const SizedBox(height: AppSpacing.md),
-
-        // Odaya Gir
-        _HomeActionCard(
-          title: 'Odaya Gir',
-          description: 'Oda kodunu girerek mevcut bir odaya katıl',
-          icon: Icons.login_rounded,
-          gradient: const LinearGradient(
-            colors: [Color(0xFF00D4AA), Color(0xFF00A88C)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+        page,
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: MediaQuery.paddingOf(context).bottom + 12,
+          child: UndoToast(
+            visible: _toastVisible,
+            message: tr(
+              '${_removed?.name ?? ''} listeden kaldırıldı',
+              '${_removed?.name ?? ''} removed from your list',
+            ),
+            actionLabel: tr('Geri al', 'Undo'),
+            onUndo: _undo,
           ),
-          onTap: () => context.push(AppRoutes.joinRoom),
-        ).animate(delay: 500.ms).fadeIn().slideX(begin: 0.1),
+        ),
       ],
     );
-  }
-
-  Widget _buildFooter() {
-    return Text(
-      'v${AppConstants.appVersion}',
-      style: AppTextStyles.bodySmall,
-    ).animate(delay: 600.ms).fadeIn();
   }
 }
 
-/// Ana ekran aksiyon kartı.
-class _HomeActionCard extends StatelessWidget {
-  const _HomeActionCard({
-    required this.title,
-    required this.description,
-    required this.icon,
-    required this.gradient,
-    required this.onTap,
-  });
-
-  final String title;
-  final String description;
-  final IconData icon;
-  final Gradient gradient;
-  final VoidCallback onTap;
+/// Satır sola kaydırılınca arkasında görünen "Kaldır" şeridi.
+class _RemoveBackground extends StatelessWidget {
+  const _RemoveBackground();
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+    final c = KirisiyoPalette.of(context);
+    return Container(
+      color: c.red,
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Text(
+        tr('Kaldır', 'Remove'),
+        style: paletteText(Colors.white, 14, FontWeight.w800),
+      ),
+    );
+  }
+}
+
+/// Dokununca doğrudan odaya gider.
+class _RoomRow extends StatelessWidget {
+  const _RoomRow({required this.room});
+
+  final RecentRoom room;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KirisiyoPalette.of(context);
+    return InkWell(
+      onTap: () => context.push(AppRoutes.roomDetailPath(room.code)),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          gradient: gradient,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.shadowDark,
-              blurRadius: 20,
-              offset: const Offset(0, 6),
-            ),
-          ],
+          border: Border(bottom: BorderSide(color: c.line)),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Row(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
-                  borderRadius:
-                      BorderRadius.circular(AppSpacing.radiusMd),
-                ),
-                child: Icon(icon, color: Colors.white, size: 28),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: c.muted,
+              child: Text(
+                room.name.characters.first.toUpperCase(),
+                style: paletteText(c.text, 16, FontWeight.w800),
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTextStyles.headlineSmall.copyWith(
-                        color: Colors.white,
-                      ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    room.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: paletteText(c.text, 16, FontWeight.w700),
+                  ),
+                  Text(
+                    tr(
+                      '${room.memberName} olarak · ${room.code}',
+                      'as ${room.memberName} · ${room.code}',
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      description,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: Colors.white.withOpacity(0.8),
-                      ),
-                    ),
-                  ],
-                ),
+                    style: paletteText(c.textSecondary, 13),
+                  ),
+                ],
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Icon(
-                Icons.arrow_forward_ios_rounded,
-                color: Colors.white.withOpacity(0.7),
-                size: 18,
-              ),
-            ],
-          ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: c.textSecondary),
+          ],
         ),
       ),
     );
